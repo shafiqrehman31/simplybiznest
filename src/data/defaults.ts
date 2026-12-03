@@ -14,7 +14,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     'VIP Express Desk formation starting at AED 6,499 with transparent government-vs-service fee splits, live milestone tracking, and pre-vetted UAE corporate banking coordination.',
   whatsappNumber: '971500000000',
   contactEmail: 'info@simplybiznest.com',
-  promoNotice: 'VIP Express Desk · Transparent Authority vs. Service Fee Itemization',
+  promoNotice: '',
   zeroVisaPriceAed: 6499,
   oneVisaPriceAed: 11200,
   mainlandPriceAed: 11800,
@@ -73,7 +73,7 @@ export const DEFAULT_NAV_ITEMS: NavMenuItem[] = [
     pageSubtitle: 'Regulatory Briefings, Corporate Tax & Licensing Intelligence',
     pageContent:
       'Practical UAE corporate law, 9% Federal Corporate Tax thresholds, Free Zone Qualifying Income rules, and residency visa compliance guides authored by simplybiznest.com.',
-    visible: true,
+    visible: false,
   },
 ];
 

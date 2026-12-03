@@ -1,30 +1,36 @@
 import { Menu, MessageCircle, X } from 'lucide-react';
 import { useState } from 'react';
 import { DEFAULT_HEADER_LOGO } from '../data/defaults';
-import { NavMenuItem, SiteConfig } from '../types';
+import { SiteConfig } from '../types';
 
 interface HeaderProps {
   config: SiteConfig;
-  navItems: NavMenuItem[];
   activeSlug: string;
   onNavigate: (slug: string) => void;
+  onJumpToSection: (sectionId: string) => void;
 }
 
-export function Header({ config, navItems, activeSlug, onNavigate }: HeaderProps) {
-  const [mobileOpen, setMobileOpen] = useState(false);
+const HEADER_LINKS = [
+  { id: 'free-zones', title: 'Free Zones', type: 'page' as const, target: 'free-zones' },
+  { id: 'mainland', title: 'Mainland', type: 'page' as const, target: 'mainland' },
+  { id: 'banking', title: 'Banking', type: 'page' as const, target: 'banking' },
+  { id: 'pricing', title: 'Pricing', type: 'section' as const, target: 'pricing-breakdown' },
+];
 
-  const visibleNav = navItems
-    .filter((item) => item.visible)
-    .sort((a, b) => a.order - b.order)
-    .slice(0, 6);
+export function Header({ config, activeSlug, onNavigate, onJumpToSection }: HeaderProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const waUrl = `https://wa.me/${config.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
     'Hi SimplyBizNest team, I would like to speak with a UAE setup expert.'
   )}`;
 
-  const handleNavClick = (slug: string) => {
+  const handleLinkClick = (link: (typeof HEADER_LINKS)[number]) => {
     setMobileOpen(false);
-    onNavigate(slug);
+    if (link.type === 'section') {
+      onJumpToSection(link.target);
+    } else {
+      onNavigate(link.target);
+    }
   };
 
   return (
@@ -33,7 +39,10 @@ export function Header({ config, navItems, activeSlug, onNavigate }: HeaderProps
         {/* Zone 1: Brand Logo */}
         <button
           type="button"
-          onClick={() => handleNavClick('home')}
+          onClick={() => {
+            setMobileOpen(false);
+            onNavigate('home');
+          }}
           className="flex items-center shrink-0 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F65ED] rounded py-1"
           aria-label={`${config.siteName} Home`}
         >
@@ -45,22 +54,22 @@ export function Header({ config, navItems, activeSlug, onNavigate }: HeaderProps
           />
         </button>
 
-        {/* Zone 2: Single-line CMS Navigation */}
+        {/* Zone 2: Clean Section Navigation */}
         <nav className="hidden md:flex items-center gap-6 overflow-x-auto" aria-label="Primary Navigation">
-          {visibleNav.map((item) => {
-            const isActive = activeSlug === item.slug;
+          {HEADER_LINKS.map((link) => {
+            const isActive = link.type === 'page' && activeSlug === link.target;
             return (
               <button
-                key={item.id}
+                key={link.id}
                 type="button"
-                onClick={() => handleNavClick(item.slug)}
+                onClick={() => handleLinkClick(link)}
                 className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
                   isActive
                     ? 'text-[#0C1A38] border-[#1F65ED] font-bold'
                     : 'text-[#475569] border-transparent hover:text-[#0C1A38] hover:border-[#1F65ED]/40'
                 }`}
               >
-                {item.title}
+                {link.title}
               </button>
             );
           })}
@@ -93,20 +102,20 @@ export function Header({ config, navItems, activeSlug, onNavigate }: HeaderProps
       {mobileOpen && (
         <div className="md:hidden bg-white border-b border-[#E2E8F0] px-4 py-4 shadow-lg">
           <nav className="flex flex-col gap-1" aria-label="Mobile Navigation">
-            {visibleNav.map((item) => {
-              const isActive = activeSlug === item.slug;
+            {HEADER_LINKS.map((link) => {
+              const isActive = link.type === 'page' && activeSlug === link.target;
               return (
                 <button
-                  key={item.id}
+                  key={link.id}
                   type="button"
-                  onClick={() => handleNavClick(item.slug)}
+                  onClick={() => handleLinkClick(link)}
                   className={`text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                     isActive
                       ? 'bg-[#F8FAFC] text-[#0C1A38] font-bold'
                       : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0C1A38]'
                   }`}
                 >
-                  {item.title}
+                  {link.title}
                 </button>
               );
             })}

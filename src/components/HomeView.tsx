@@ -37,9 +37,9 @@ export function HomeView({
   onNavigate,
   onSelectPost,
 }: HomeViewProps) {
-  const [selectedSetupType, setSelectedSetupType] = useState<ExpressSetupType>('one-visa');
+  const [selectedSetupType, setSelectedSetupType] = useState<ExpressSetupType>('zero-visa');
   const [selectedJurisdiction, setSelectedJurisdiction] = useState<Jurisdiction>('Free Zone');
-  const [selectedVisas, setSelectedVisas] = useState<number>(1);
+  const [selectedVisas, setSelectedVisas] = useState<number>(0);
   const [showCustomCalc, setShowCustomCalc] = useState(false);
   const [trackerCode, setTrackerCode] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -232,12 +232,8 @@ export function HomeView({
             {/* Left High-Intent Value Column */}
             <div className="lg:col-span-6 flex flex-col justify-between">
               <div>
-                <p className="text-xs sm:text-sm font-bold text-[#93C5FD] tracking-wide uppercase">
-                  {config.promoNotice || 'VIP Express Desk · Transparent Authority vs. Service Fee Split'}
-                </p>
-
                 <h1
-                  className="mt-4 font-black tracking-tight text-white leading-[1.08]"
+                  className="font-black tracking-tight text-white leading-[1.08]"
                   style={{ fontSize: 'clamp(2.2rem, 4vw, 3.3rem)' }}
                 >
                   {config.heroHeadline}
@@ -259,15 +255,6 @@ export function HomeView({
                   >
                     <span>Inspect Govt vs. Service Fee Table</span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      document.getElementById('tracker')?.scrollIntoView({ behavior: 'smooth' })
-                    }
-                    className="inline-flex items-center gap-2 px-4 py-3.5 rounded-lg text-[#CBD5E1] hover:text-white font-medium text-sm whitespace-nowrap transition-colors"
-                  >
-                    <span>Track Live Application</span>
                   </button>
                 </div>
               </div>
@@ -430,69 +417,6 @@ export function HomeView({
                 ))}
               </tbody>
             </table>
-          </div>
-
-          {/* Detailed 3-Column Package Cards */}
-          <div className="mt-10 grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {pricingPackages.map((pkg) => (
-              <div
-                key={pkg.name}
-                className={`rounded-xl p-6 sm:p-7 flex flex-col justify-between border ${
-                  pkg.featured
-                    ? 'bg-[#F8FAFC] border-[#1F65ED] shadow-sm'
-                    : 'bg-white border-[#E2E8F0]'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#1F65ED]">
-                      {pkg.jurisdiction}
-                    </span>
-                    {pkg.featured && (
-                      <span className="text-xs font-bold text-[#0C1A38]">Most Selected</span>
-                    )}
-                  </div>
-                  <h3 className="text-xl font-bold text-[#0C1A38] mt-2">{pkg.name}</h3>
-                  <p className="text-xs text-[#475569] mt-1">{pkg.audience}</p>
-
-                  <div className="mt-5 pb-4 border-b border-[#E2E8F0]">
-                    <span className="font-mono text-3xl font-bold text-[#0C1A38] tabular-nums">
-                      AED {pkg.totalAed.toLocaleString()}
-                    </span>
-                    <div className="mt-2 flex items-center justify-between text-xs font-mono text-[#475569] tabular-nums">
-                      <span>Govt: AED {pkg.govtFeeAed.toLocaleString()}</span>
-                      <span>·</span>
-                      <span>Service: AED {pkg.serviceFeeAed.toLocaleString()}</span>
-                    </div>
-                  </div>
-
-                  <ul className="mt-4 divide-y divide-[#E2E8F0]">
-                    {pkg.features.map((feat) => (
-                      <li key={feat} className="py-3 flex items-start gap-3 text-sm text-[#1E293B]">
-                        <span className="mt-0.5 w-5 h-5 rounded-md bg-[#1F65ED] text-white flex items-center justify-center shrink-0">
-                          <Check className="w-3.5 h-3.5" />
-                        </span>
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectPackage(pkg.setupType, pkg.jurisdiction, pkg.visas)
-                  }
-                  className={`mt-6 w-full py-3 px-4 rounded-lg text-sm font-bold transition-colors ${
-                    pkg.featured
-                      ? 'bg-[#1F65ED] hover:bg-[#1750c4] text-white'
-                      : 'bg-[#0C1A38] hover:bg-[#1F65ED] text-white'
-                  }`}
-                >
-                  Lock This Rate on WhatsApp
-                </button>
-              </div>
-            ))}
           </div>
 
           {/* Optional Custom Multi-Visa Calculator Toggle */}

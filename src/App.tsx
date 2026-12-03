@@ -98,9 +98,9 @@ export default function App() {
         <div className="min-h-screen flex flex-col bg-white text-[#1E293B]">
           <Header
             config={config}
-            navItems={navItems}
             activeSlug={activeSlug}
             onNavigate={handleNavigate}
+            onJumpToSection={handleJumpToSection}
           />
 
           <main className="flex-1">

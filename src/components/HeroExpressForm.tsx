@@ -55,7 +55,7 @@ export function HeroExpressForm({
   const [countryCode, setCountryCode] = useState('+971');
   const [whatsapp, setWhatsapp] = useState('');
   const [setupType, setSetupType] = useState<ExpressSetupType>(
-    selectedSetupType || 'one-visa'
+    selectedSetupType || 'zero-visa'
   );
 
   const [submitting, setSubmitting] = useState(false);

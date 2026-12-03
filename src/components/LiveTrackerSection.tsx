@@ -76,7 +76,7 @@ export function LiveTrackerSection({ externalCode }: LiveTrackerSectionProps) {
                   type="text"
                   value={codeInput}
                   onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                  placeholder="Enter SBN-XXXXXX"
+                  placeholder="e.g. SBN-102938"
                   maxLength={20}
                   aria-label="Tracking Reference Code"
                   className="w-full h-11 pl-10 pr-4 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] font-mono text-sm font-medium text-[#0C1A38] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1F65ED]"
@@ -106,7 +106,7 @@ export function LiveTrackerSection({ externalCode }: LiveTrackerSectionProps) {
                   {statusRecord ? 'Active Mandate Reference' : '7-Stage Formation Pipeline'}
                 </span>
                 <p className="font-mono text-lg font-bold text-[#0C1A38] mt-0.5 tabular-nums">
-                  {statusRecord ? statusRecord.trackingCode : searchedCode || 'SBN-PREVIEW'}
+                  {statusRecord ? statusRecord.trackingCode : searchedCode || 'Awaiting Tracking ID'}
                 </p>
               </div>
               {statusRecord ? (
