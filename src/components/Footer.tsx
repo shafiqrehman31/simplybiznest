@@ -1,5 +1,6 @@
 import { FileDown, Mail, MessageCircle } from 'lucide-react';
 import { DEFAULT_FOOTER_LOGO, DEFAULT_SITE_CONFIG } from '../data/defaults';
+import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { NavMenuItem, SiteConfig } from '../types';
 
 function sanitizeExternalUrl(raw?: string): string | null {
@@ -22,9 +23,10 @@ export function Footer({ config, navItems, onNavigate, onJumpToSection }: Footer
     .filter((item) => item.visible)
     .sort((a, b) => a.order - b.order);
 
-  const waUrl = `https://wa.me/${config.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-    'Hi SimplyBizNest team, I would like a UAE company formation consultation.'
-  )}`;
+  const waUrl = buildWhatsAppUrl({
+    phone: config.whatsappNumber,
+    section: 'UAE Company Formation Consultation',
+  });
 
   const rawSocialChannels = [
     {
@@ -65,7 +67,7 @@ export function Footer({ config, navItems, onNavigate, onJumpToSection }: Footer
     : rawSocialChannels.map((ch) => ({ ...ch, url: ch.fallbackUrl }));
 
   return (
-    <footer className="bg-[#0C1A38] text-white border-t border-[#1F65ED]/30 pb-20 md:pb-0">
+    <footer className="bg-[#0C1A38] text-white border-t border-[#1F65ED]/30 pb-24 md:pb-0">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Column 1: Brand Lockup & Social Icons */}
@@ -77,7 +79,8 @@ export function Footer({ config, navItems, onNavigate, onJumpToSection }: Footer
               className="h-24 sm:h-28 w-auto max-w-[260px] object-contain"
             />
             <p className="mt-4 text-sm text-[#CBD5E1] leading-relaxed">
-              SimplyBizNest VIP Express Desk for UAE Free Zone and Dubai Mainland DET company formation, transparent government-vs-service fee splits, and KYC banking readiness.
+              SimplyBizNest VIP Express Desk for UAE Free Zone and Dubai Mainland DET company
+              formation, transparent government-vs-service fee splits, and KYC banking readiness.
             </p>
             <ul className="mt-5 flex flex-wrap items-center gap-2.5" aria-label="Social Media Channels">
               {activeSocials.map((ch) => (
@@ -273,12 +276,12 @@ export function Footer({ config, navItems, onNavigate, onJumpToSection }: Footer
       </div>
 
       {/* Sticky Mobile WhatsApp Bar */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-4 py-2.5">
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-4 py-2.5 shadow-[0_-4px_16px_rgba(12,26,56,0.08)]">
         <a
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-full py-3 rounded-lg bg-[#1F65ED] hover:bg-[#1750c4] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm"
+          className="w-full h-11 px-4 rounded-lg bg-[#1F65ED] hover:bg-[#1750c4] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm"
         >
           <MessageCircle className="w-4 h-4 shrink-0" />
           <span>Get Instant Quote on WhatsApp</span>

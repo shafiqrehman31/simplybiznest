@@ -369,22 +369,37 @@ export function SubPageViews({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {BANKING_PARTNERS.map((bank) => (
-              <div key={bank.name} className="bg-white border border-[#E2E8F0] rounded-xl p-6">
-                <p className="text-xs font-bold text-[#1F65ED]">{bank.category}</p>
-                <h2 className="text-xl font-bold text-[#0C1A38] mt-1">{bank.name}</h2>
-                <p className="font-mono text-xs text-[#475569] mt-1 tabular-nums">
-                  {bank.timeline} · {bank.minBalance}
-                </p>
-                <ul className="mt-4 divide-y divide-[#E2E8F0]">
-                  {bank.criteria.map((c) => (
-                    <li key={c} className="py-2.5 flex items-start gap-2.5 text-sm text-[#1E293B]">
-                      <span className="mt-0.5 w-4 h-4 rounded bg-[#1F65ED] text-white flex items-center justify-center shrink-0">
-                        <Check className="w-3 h-3" />
-                      </span>
-                      <span>{c}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div key={bank.name} className="bg-white border border-[#E2E8F0] rounded-xl p-6 flex flex-col justify-between">
+                <div>
+                  <p className="text-xs font-bold text-[#1F65ED]">{bank.category}</p>
+                  <h2 className="text-xl font-bold text-[#0C1A38] mt-1">{bank.name}</h2>
+
+                  <dl className="mt-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] divide-y divide-[#E2E8F0] text-xs">
+                    <div className="px-3 py-2 flex items-center justify-between gap-2">
+                      <dt className="text-[#475569]">Onboarding</dt>
+                      <dd className="font-mono font-bold text-[#0C1A38]">{bank.timeline}</dd>
+                    </div>
+                    <div className="px-3 py-2 flex items-center justify-between gap-2">
+                      <dt className="text-[#475569]">Min. Balance</dt>
+                      <dd className="font-mono font-semibold text-[#1F65ED]">{bank.minBalance}</dd>
+                    </div>
+                    <div className="px-3 py-2">
+                      <dt className="text-[#475569]">Best For</dt>
+                      <dd className="font-medium text-[#0C1A38] mt-0.5">{bank.bestFor}</dd>
+                    </div>
+                  </dl>
+
+                  <ul className="mt-4 divide-y divide-[#E2E8F0]">
+                    {bank.criteria.map((c) => (
+                      <li key={c} className="py-2.5 flex items-start gap-2.5 text-sm text-[#1E293B]">
+                        <span className="mt-0.5 w-4 h-4 rounded bg-[#1F65ED] text-white flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3" />
+                        </span>
+                        <span>{c}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             ))}
           </div>

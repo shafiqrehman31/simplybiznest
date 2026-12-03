@@ -234,9 +234,9 @@ function drawBulletList(
 
 export function generateProposalBookletPdf(pricing: BookletPricing = {}): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const zeroVisa = pricing.zeroVisaPriceAed ?? 6499;
-    const oneVisa = pricing.oneVisaPriceAed ?? 11200;
-    const mainland = pricing.mainlandPriceAed ?? 11800;
+    const zeroVisa = pricing.zeroVisaPriceAed ?? 5999;
+    const oneVisa = pricing.oneVisaPriceAed ?? 10500;
+    const mainland = pricing.mainlandPriceAed ?? 10999;
 
     const logoCandidate = path.resolve(
       process.cwd(),
@@ -568,7 +568,7 @@ export function generateProposalBookletPdf(pricing: BookletPricing = {}): Promis
         ['IFZA Dubai', 'Combine up to 3 activities; rapid issue', 'From AED 12,900'],
         ['Meydan Free Zone', 'Prime Dubai address; 2,500+ codes', 'From AED 12,500'],
         ['DMCC (JLT Dubai)', 'Commodities, treasury & Web3 hub', 'From AED 20,500'],
-        ['RAKEZ / Northern Express', 'Cost-efficient remote founder hub', 'From AED 6,499'],
+        ['RAKEZ / Northern Express', 'Cost-efficient remote founder hub', 'From AED 5,999'],
         ['ADGM (Abu Dhabi)', 'Common-law holding & SPV hub', 'Custom Mandate'],
       ],
       fonts

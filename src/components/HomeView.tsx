@@ -1,22 +1,26 @@
 import {
+  AlertCircle,
   ArrowRight,
   Building2,
   Check,
+  CheckCircle2,
   ChevronDown,
   FileCheck2,
   FileDown,
   IdCard,
   Landmark,
+  Loader2,
   MessageCircle,
   ShieldAlert,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   BANKING_PARTNERS,
-  DEFAULT_FAQS,
   FREE_ZONE_COMPARISON_LIST,
+  getSyncedFaqs,
 } from '../data/defaults';
 import { downloadBookletPdf } from '../lib/downloadPdf';
+import { PACKAGE_PRICING } from '../lib/pricing';
 import { BlogPost, Jurisdiction, SiteConfig } from '../types';
 import { CostCalculatorCard } from './CostCalculatorCard';
 import { ExpressSetupType, HeroExpressForm } from './HeroExpressForm';
@@ -38,6 +42,7 @@ export function HomeView({
   onSelectPost,
 }: HomeViewProps) {
   const [selectedSetupType, setSelectedSetupType] = useState<ExpressSetupType>('zero-visa');
+  const [selectionTrigger, setSelectionTrigger] = useState<number>(0);
   const [selectedJurisdiction, setSelectedJurisdiction] = useState<Jurisdiction>('Free Zone');
   const [selectedVisas, setSelectedVisas] = useState<number>(0);
   const [showCustomCalc, setShowCustomCalc] = useState(false);
@@ -54,6 +59,15 @@ export function HomeView({
 
   const pdfHref = `/api/booklet.pdf?zeroVisa=${config.zeroVisaPriceAed}&oneVisa=${config.oneVisaPriceAed}&mainland=${config.mainlandPriceAed}`;
 
+  useEffect(() => {
+    if (!showCustomCalc) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowCustomCalc(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCustomCalc]);
+
   const handleSelectPackage = (
     setupType: ExpressSetupType,
     jurisdiction: Jurisdiction,
@@ -62,11 +76,13 @@ export function HomeView({
     setSelectedSetupType(setupType);
     setSelectedJurisdiction(jurisdiction);
     setSelectedVisas(visas);
-    document.getElementById('hero-express-form')?.scrollIntoView({ behavior: 'smooth' });
+    setSelectionTrigger((n) => n + 1);
+    document.getElementById('hero-express-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const handleTrackFromLead = (code: string) => {
     setTrackerCode(code);
+    setShowCustomCalc(false);
     document.getElementById('tracker')?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -80,7 +96,8 @@ export function HomeView({
       (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || /^[+0-9\-\s()]{6,25}$/.test(clean));
 
     if (!looksValid) {
-      setPdfError('Enter a valid email address or WhatsApp number to unlock the 2026 PDF guide.');
+      setPdfError('Please enter a valid email address or WhatsApp number (e.g. +971 58 585 0199).');
+      setPdfSuccess(false);
       return;
     }
 
@@ -97,13 +114,13 @@ export function HomeView({
     }
   };
 
-  const zeroServiceFee = 1500;
+  const zeroServiceFee = PACKAGE_PRICING.zeroVisa.serviceFeeAed;
   const zeroGovtFee = Math.max(0, config.zeroVisaPriceAed - zeroServiceFee);
 
-  const oneServiceFee = 2000;
+  const oneServiceFee = PACKAGE_PRICING.oneVisa.serviceFeeAed;
   const oneGovtFee = Math.max(0, config.oneVisaPriceAed - oneServiceFee);
 
-  const mainlandServiceFee = 2300;
+  const mainlandServiceFee = PACKAGE_PRICING.mainland.serviceFeeAed;
   const mainlandGovtFee = Math.max(0, config.mainlandPriceAed - mainlandServiceFee);
 
   const pricingPackages = [
@@ -111,55 +128,39 @@ export function HomeView({
       setupType: 'zero-visa' as ExpressSetupType,
       jurisdiction: 'Free Zone' as Jurisdiction,
       visas: 0,
-      name: '0-Visa Free Zone',
+      name: PACKAGE_PRICING.zeroVisa.name,
       audience: 'Remote founders, digital consultancies & SaaS operators',
       totalAed: config.zeroVisaPriceAed,
       govtFeeAed: zeroGovtFee,
       serviceFeeAed: zeroServiceFee,
-      year2RenewalAed: 5750,
-      features: [
-        '100% foreign-owned UAE Trade License & MOA',
-        'Compliant Flexi Desk lease & Certificate of Incumbency',
-        '100% remote incorporation—zero Dubai travel required',
-        'Pre-vetted corporate banking KYC dossier preparation',
-      ],
+      year2RenewalAed: PACKAGE_PRICING.zeroVisa.year2RenewalAed,
     },
     {
       setupType: 'one-visa' as ExpressSetupType,
       jurisdiction: 'Free Zone' as Jurisdiction,
       visas: 1,
       featured: true,
-      name: '1-Visa Resident Free Zone',
+      name: PACKAGE_PRICING.oneVisa.name,
       audience: 'Founders relocating or securing 2-year UAE residency',
       totalAed: config.oneVisaPriceAed,
       govtFeeAed: oneGovtFee,
       serviceFeeAed: oneServiceFee,
-      year2RenewalAed: 9900,
-      features: [
-        'Everything in 0-Visa Free Zone Express package',
-        'Corporate Establishment Card & immigration file',
-        '1 UAE Investor Residency Visa & entry permit',
-        'Scheduled Dubai Medical & Emirates ID biometric slot',
-      ],
+      year2RenewalAed: PACKAGE_PRICING.oneVisa.year2RenewalAed,
     },
     {
       setupType: 'mainland' as ExpressSetupType,
       jurisdiction: 'Mainland' as Jurisdiction,
       visas: 0,
-      name: 'Dubai Mainland DET LLC',
+      name: PACKAGE_PRICING.mainland.name,
       audience: 'Onshore UAE trade, retail, B2B & government tenders',
       totalAed: config.mainlandPriceAed,
       govtFeeAed: mainlandGovtFee,
       serviceFeeAed: mainlandServiceFee,
-      year2RenewalAed: 10400,
-      features: [
-        'Dubai Department of Economy & Tourism (DET) E-License',
-        'Trade Name reservation & notarized digital MOA',
-        'Unrestricted onshore UAE & GCC commercial invoicing',
-        'RAKBANK / Mashreq Mainland banking KYC coordination',
-      ],
+      year2RenewalAed: PACKAGE_PRICING.mainland.year2RenewalAed,
     },
   ];
+
+  const syncedFaqs = getSyncedFaqs(config);
 
   const expressJourneySteps = [
     {
@@ -294,6 +295,7 @@ export function HomeView({
                 <HeroExpressForm
                   config={config}
                   selectedSetupType={selectedSetupType}
+                  selectionTrigger={selectionTrigger}
                   onTrackCode={handleTrackFromLead}
                 />
               </div>
@@ -381,45 +383,58 @@ export function HomeView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
-                {pricingPackages.map((pkg) => (
-                  <tr
-                    key={pkg.name}
-                    className={pkg.featured ? 'bg-[#F8FAFC]' : 'bg-white hover:bg-[#F8FAFC]/70'}
-                  >
-                    <td className="py-4 px-5">
-                      <span className="font-bold text-[#0C1A38] block">{pkg.name}</span>
-                      <span className="text-xs text-[#475569]">{pkg.audience}</span>
-                    </td>
-                    <td className="py-4 px-5 text-right font-mono font-medium text-[#1E293B] tabular-nums whitespace-nowrap">
-                      AED {pkg.govtFeeAed.toLocaleString()}
-                    </td>
-                    <td className="py-4 px-5 text-right font-mono font-medium text-[#1E293B] tabular-nums whitespace-nowrap">
-                      AED {pkg.serviceFeeAed.toLocaleString()}
-                    </td>
-                    <td className="py-4 px-5 text-right font-mono font-bold text-[#1F65ED] text-base tabular-nums whitespace-nowrap">
-                      AED {pkg.totalAed.toLocaleString()}
-                    </td>
-                    <td className="py-4 px-5 text-right font-mono text-xs font-bold text-[#0C1A38] tabular-nums whitespace-nowrap">
-                      AED {pkg.year2RenewalAed.toLocaleString()} / yr
-                    </td>
-                    <td className="py-4 px-5 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleSelectPackage(pkg.setupType, pkg.jurisdiction, pkg.visas)
-                        }
-                        className="px-3.5 py-2 rounded-lg bg-[#1F65ED] hover:bg-[#1750c4] text-white text-xs font-bold transition-colors"
-                      >
-                        Select &amp; Quote
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {pricingPackages.map((pkg) => {
+                  const isSelected = selectedSetupType === pkg.setupType;
+                  return (
+                    <tr
+                      key={pkg.name}
+                      className={
+                        isSelected
+                          ? 'bg-[#EFF6FF]/70'
+                          : pkg.featured
+                            ? 'bg-[#F8FAFC]'
+                            : 'bg-white hover:bg-[#F8FAFC]/70'
+                      }
+                    >
+                      <td className="py-4 px-5">
+                        <span className="font-bold text-[#0C1A38] block">{pkg.name}</span>
+                        <span className="text-xs text-[#475569]">{pkg.audience}</span>
+                      </td>
+                      <td className="py-4 px-5 text-right font-mono font-medium text-[#1E293B] tabular-nums whitespace-nowrap">
+                        AED {pkg.govtFeeAed.toLocaleString()}
+                      </td>
+                      <td className="py-4 px-5 text-right font-mono font-medium text-[#1E293B] tabular-nums whitespace-nowrap">
+                        AED {pkg.serviceFeeAed.toLocaleString()}
+                      </td>
+                      <td className="py-4 px-5 text-right font-mono font-bold text-[#1F65ED] text-base tabular-nums whitespace-nowrap">
+                        AED {pkg.totalAed.toLocaleString()}
+                      </td>
+                      <td className="py-4 px-5 text-right font-mono text-xs font-bold text-[#0C1A38] tabular-nums whitespace-nowrap">
+                        AED {pkg.year2RenewalAed.toLocaleString()} / yr
+                      </td>
+                      <td className="py-4 px-5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSelectPackage(pkg.setupType, pkg.jurisdiction, pkg.visas)
+                          }
+                          className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors ${
+                            isSelected
+                              ? 'bg-[#0C1A38] text-white'
+                              : 'bg-[#1F65ED] hover:bg-[#1750c4] text-white'
+                          }`}
+                        >
+                          {isSelected ? 'Selected · Quote' : 'Select & Quote'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
-          {/* Optional Custom Multi-Visa Calculator Toggle */}
+          {/* Optional Custom Multi-Visa Calculator Drawer Trigger */}
           <div className="mt-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -427,28 +442,41 @@ export function HomeView({
                   Need 2 to 10 Visas or Specialized Activity Licensing?
                 </h3>
                 <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
-                  Configure exact activity codes, visa counts, and USD conversions interactively.
+                  Configure exact activity codes, visa counts (0–10), AED/USD totals, and Year 2 caps.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setShowCustomCalc((prev) => !prev)}
+                onClick={() => setShowCustomCalc(true)}
                 className="px-4 py-2.5 rounded-lg border border-[#0C1A38] text-[#0C1A38] hover:bg-[#0C1A38] hover:text-white text-xs sm:text-sm font-bold whitespace-nowrap transition-colors"
               >
-                {showCustomCalc ? 'Hide Multi-Visa Calculator' : 'Open Multi-Visa Cost Calculator'}
+                Open Multi-Visa Cost Calculator
               </button>
             </div>
-            {showCustomCalc && (
-              <div className="mt-6">
+          </div>
+
+          {/* Multi-Visa Cost Calculator Slide-Over Drawer */}
+          {showCustomCalc && (
+            <div
+              className="fixed inset-0 z-50 bg-[#0C1A38]/70 backdrop-blur-sm flex justify-end"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Multi-Visa Cost Calculator"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setShowCustomCalc(false);
+              }}
+            >
+              <div className="w-full max-w-xl h-full overflow-y-auto bg-[#F8FAFC] p-4 sm:p-6 shadow-2xl">
                 <CostCalculatorCard
                   config={config}
                   initialJurisdiction={selectedJurisdiction}
                   initialVisaCount={selectedVisas}
                   onTrackCode={handleTrackFromLead}
+                  onClose={() => setShowCustomCalc(false)}
                 />
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -504,9 +532,21 @@ export function HomeView({
                       <span className="font-bold text-[#1F65ED]">{bank.category}</span>
                     </div>
                     <h3 className="text-lg font-bold text-[#0C1A38] mt-1.5">{bank.name}</h3>
-                    <p className="font-mono text-xs text-[#475569] mt-1 tabular-nums">
-                      {bank.timeline} · {bank.minBalance}
-                    </p>
+
+                    <dl className="mt-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] divide-y divide-[#E2E8F0] text-xs">
+                      <div className="px-3 py-2 flex items-center justify-between gap-2">
+                        <dt className="text-[#475569]">Timeline</dt>
+                        <dd className="font-mono font-bold text-[#0C1A38] tabular-nums">{bank.timeline}</dd>
+                      </div>
+                      <div className="px-3 py-2 flex items-center justify-between gap-2">
+                        <dt className="text-[#475569]">Min. Balance</dt>
+                        <dd className="font-mono font-semibold text-[#1F65ED] tabular-nums">{bank.minBalance}</dd>
+                      </div>
+                      <div className="px-3 py-2">
+                        <dt className="text-[#475569]">Best For</dt>
+                        <dd className="font-medium text-[#0C1A38] mt-0.5">{bank.bestFor}</dd>
+                      </div>
+                    </dl>
 
                     <ul className="mt-4 divide-y divide-[#E2E8F0]">
                       {bank.criteria.map((c) => (
@@ -647,7 +687,7 @@ export function HomeView({
             </h2>
 
             <ul className="mt-6 divide-y divide-[#E2E8F0]">
-              {DEFAULT_FAQS.map((faq, idx) => {
+              {syncedFaqs.map((faq, idx) => {
                 const isOpen = openFaq === idx;
                 return (
                   <li key={faq.q} className="py-4">
@@ -700,7 +740,7 @@ export function HomeView({
             </div>
 
             <div className="w-full lg:max-w-md">
-              <form onSubmit={handlePreFooterPdfSubmit} className="space-y-3">
+              <form onSubmit={handlePreFooterPdfSubmit} className="space-y-3" noValidate>
                 <label htmlFor="pre-footer-pdf-contact" className="sr-only">
                   Email or WhatsApp Number
                 </label>
@@ -710,28 +750,55 @@ export function HomeView({
                     type="text"
                     required
                     value={pdfContact}
-                    onChange={(e) => setPdfContact(e.target.value)}
+                    onChange={(e) => {
+                      setPdfContact(e.target.value);
+                      if (pdfError) setPdfError(null);
+                    }}
                     placeholder="Enter Email or WhatsApp (+971...)"
-                    className="flex-1 h-12 px-4 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0C1A38] focus:outline-none focus:ring-2 focus:ring-[#1F65ED]"
+                    className={`flex-1 h-12 px-4 rounded-lg border bg-white text-sm text-[#0C1A38] focus:outline-none focus:ring-2 ${
+                      pdfError
+                        ? 'border-red-300 focus:ring-red-400'
+                        : 'border-[#E2E8F0] focus:ring-[#1F65ED]'
+                    }`}
                   />
                   <button
                     type="submit"
                     disabled={pdfDownloading}
                     className="h-12 px-5 rounded-lg bg-[#1F65ED] hover:bg-[#1750c4] disabled:opacity-60 text-white font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
                   >
-                    <FileDown className="w-4 h-4 shrink-0" />
-                    <span>{pdfDownloading ? 'Downloading...' : 'Download Free PDF'}</span>
+                    {pdfDownloading ? (
+                      <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+                    ) : (
+                      <FileDown className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>{pdfDownloading ? 'Preparing PDF...' : 'Download Free PDF'}</span>
                   </button>
                 </div>
                 {pdfError && (
-                  <p className="text-xs font-medium text-[#0C1A38]" role="alert">
-                    {pdfError}
-                  </p>
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 text-xs font-medium text-red-800 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"
+                  >
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    <span>{pdfError}</span>
+                  </div>
                 )}
                 {pdfSuccess && (
-                  <p className="text-xs font-bold text-[#1F65ED]">
-                    Your 2026 UAE Business Setup Guide (PDF) download has started.
-                  </p>
+                  <div className="flex items-start justify-between gap-3 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-3.5 py-2.5">
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Download started:</strong> Your 2026 UAE Business Setup Guide (10-Page PDF) is ready.
+                      </span>
+                    </div>
+                    <a
+                      href={pdfHref}
+                      download="simplybiznest-booklet.pdf"
+                      className="font-bold text-[#1F65ED] hover:underline whitespace-nowrap shrink-0"
+                    >
+                      Retry
+                    </a>
+                  </div>
                 )}
               </form>
             </div>

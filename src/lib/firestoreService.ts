@@ -33,7 +33,8 @@ import {
   SiteConfig,
 } from '../types';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { generateTrackingCode } from './pricing';
+import { generateTrackingCode, PACKAGE_PRICING } from './pricing';
+import { resolveWhatsAppNumber } from './whatsapp';
 
 function clampStr(val: string | undefined, max: number, fallback = ''): string {
   const s = (val ?? fallback).trim();
@@ -66,12 +67,21 @@ export function subscribeSiteConfig(onData: (cfg: SiteConfig) => void): Unsubscr
           faviconUrl: String(d.faviconUrl || DEFAULT_SITE_CONFIG.faviconUrl),
           heroHeadline: String(d.heroHeadline || DEFAULT_SITE_CONFIG.heroHeadline),
           heroSubheadline: String(d.heroSubheadline || DEFAULT_SITE_CONFIG.heroSubheadline),
-          whatsappNumber: String(d.whatsappNumber || DEFAULT_SITE_CONFIG.whatsappNumber),
+          whatsappNumber: resolveWhatsAppNumber(String(d.whatsappNumber || DEFAULT_SITE_CONFIG.whatsappNumber)),
           contactEmail: String(d.contactEmail || DEFAULT_SITE_CONFIG.contactEmail),
           promoNotice: String(d.promoNotice ?? DEFAULT_SITE_CONFIG.promoNotice),
-          zeroVisaPriceAed: Number(d.zeroVisaPriceAed || DEFAULT_SITE_CONFIG.zeroVisaPriceAed),
-          oneVisaPriceAed: Number(d.oneVisaPriceAed || DEFAULT_SITE_CONFIG.oneVisaPriceAed),
-          mainlandPriceAed: Number(d.mainlandPriceAed || DEFAULT_SITE_CONFIG.mainlandPriceAed),
+          zeroVisaPriceAed:
+            Number(d.zeroVisaPriceAed) === 6499 || !d.zeroVisaPriceAed
+              ? PACKAGE_PRICING.zeroVisa.year1TotalAed
+              : Number(d.zeroVisaPriceAed),
+          oneVisaPriceAed:
+            Number(d.oneVisaPriceAed) === 11200 || !d.oneVisaPriceAed
+              ? PACKAGE_PRICING.oneVisa.year1TotalAed
+              : Number(d.oneVisaPriceAed),
+          mainlandPriceAed:
+            Number(d.mainlandPriceAed) === 11800 || !d.mainlandPriceAed
+              ? PACKAGE_PRICING.mainland.year1TotalAed
+              : Number(d.mainlandPriceAed),
           socialLinkedin: String(d.socialLinkedin || ''),
           socialInstagram: String(d.socialInstagram || ''),
           socialFacebook: String(d.socialFacebook || ''),
@@ -569,12 +579,12 @@ export async function saveSiteConfig(cfg: SiteConfig): Promise<void> {
       faviconUrl: clampStr(cfg.faviconUrl, 500, DEFAULT_SITE_CONFIG.faviconUrl),
       heroHeadline: clampStr(cfg.heroHeadline, 240, DEFAULT_SITE_CONFIG.heroHeadline),
       heroSubheadline: clampStr(cfg.heroSubheadline, 600, DEFAULT_SITE_CONFIG.heroSubheadline),
-      whatsappNumber: clampStr(cfg.whatsappNumber, 30, DEFAULT_SITE_CONFIG.whatsappNumber),
+      whatsappNumber: resolveWhatsAppNumber(clampStr(cfg.whatsappNumber, 30, DEFAULT_SITE_CONFIG.whatsappNumber)),
       contactEmail: clampStr(cfg.contactEmail, 120, DEFAULT_SITE_CONFIG.contactEmail),
       promoNotice: clampStr(cfg.promoNotice, 240, ''),
-      zeroVisaPriceAed: Math.max(1000, Math.min(500000, Number(cfg.zeroVisaPriceAed) || 6499)),
-      oneVisaPriceAed: Math.max(1000, Math.min(500000, Number(cfg.oneVisaPriceAed) || 11200)),
-      mainlandPriceAed: Math.max(1000, Math.min(500000, Number(cfg.mainlandPriceAed) || 11800)),
+      zeroVisaPriceAed: Math.max(1000, Math.min(500000, Number(cfg.zeroVisaPriceAed) || PACKAGE_PRICING.zeroVisa.year1TotalAed)),
+      oneVisaPriceAed: Math.max(1000, Math.min(500000, Number(cfg.oneVisaPriceAed) || PACKAGE_PRICING.oneVisa.year1TotalAed)),
+      mainlandPriceAed: Math.max(1000, Math.min(500000, Number(cfg.mainlandPriceAed) || PACKAGE_PRICING.mainland.year1TotalAed)),
       socialLinkedin: clampStr(cfg.socialLinkedin, 250, ''),
       socialInstagram: clampStr(cfg.socialInstagram, 250, ''),
       socialFacebook: clampStr(cfg.socialFacebook, 250, ''),

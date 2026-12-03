@@ -1,20 +1,25 @@
 import {
+  AlertCircle,
   CheckCircle2,
   Copy,
   Check,
   Eye,
+  Loader2,
   Mail,
+  MessageCircle,
   SearchCheck,
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { submitFormationLead } from '../lib/firestoreService';
 import {
   AED_TO_USD_RATE,
   COUNTRY_CODES,
   detectCountryCodeByTimezone,
+  PACKAGE_PRICING,
 } from '../lib/pricing';
+import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { Jurisdiction, SiteConfig } from '../types';
 
 export type ExpressSetupType =
@@ -26,6 +31,7 @@ export type ExpressSetupType =
 interface HeroExpressFormProps {
   config: SiteConfig;
   selectedSetupType?: ExpressSetupType;
+  selectionTrigger?: number;
   onTrackCode?: (code: string) => void;
 }
 
@@ -48,8 +54,10 @@ interface QuoteConfirmationState {
 export function HeroExpressForm({
   config,
   selectedSetupType,
+  selectionTrigger,
   onTrackCode,
 }: HeroExpressFormProps) {
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [countryCode, setCountryCode] = useState('+971');
@@ -74,6 +82,16 @@ export function HeroExpressForm({
     }
   }, [selectedSetupType]);
 
+  useEffect(() => {
+    if (!selectionTrigger) return;
+    setConfirmation(null);
+    setErrorMsg('');
+    const timer = setTimeout(() => {
+      nameInputRef.current?.focus({ preventScroll: true });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [selectionTrigger]);
+
   const setupOptions: Record<
     ExpressSetupType,
     {
@@ -93,7 +111,7 @@ export function HeroExpressForm({
       activity: 'Management & Strategy Consultancy',
       visaCount: 0,
       estimatedAed: config.zeroVisaPriceAed,
-      year2RenewalAed: 5750,
+      year2RenewalAed: PACKAGE_PRICING.zeroVisa.year2RenewalAed,
     },
     'one-visa': {
       label: `1-Visa Resident Free Zone — AED ${config.oneVisaPriceAed.toLocaleString()}`,
@@ -102,7 +120,7 @@ export function HeroExpressForm({
       activity: 'Management & Strategy Consultancy',
       visaCount: 1,
       estimatedAed: config.oneVisaPriceAed,
-      year2RenewalAed: 9900,
+      year2RenewalAed: PACKAGE_PRICING.oneVisa.year2RenewalAed,
     },
     mainland: {
       label: `Dubai Mainland DET LLC — AED ${config.mainlandPriceAed.toLocaleString()}`,
@@ -111,7 +129,7 @@ export function HeroExpressForm({
       activity: 'Management & Strategy Consultancy',
       visaCount: 0,
       estimatedAed: config.mainlandPriceAed,
-      year2RenewalAed: 10400,
+      year2RenewalAed: PACKAGE_PRICING.mainland.year2RenewalAed,
     },
     'multi-visa': {
       label: 'Multi-Visa Corporate Package (2–10 Visas)',
@@ -124,6 +142,15 @@ export function HeroExpressForm({
   };
 
   const activeOpt = setupOptions[setupType];
+
+  const prefilledWhatsappUrl = buildWhatsAppUrl({
+    phone: config.whatsappNumber,
+    packageLabel: activeOpt.shortName,
+    jurisdiction: activeOpt.jurisdiction,
+    visaCount: activeOpt.visaCount,
+    estimatedAed: activeOpt.estimatedAed,
+    countryCode,
+  });
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -337,7 +364,24 @@ export function HeroExpressForm({
               </button>
             </div>
 
-            <div className="text-right">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <a
+                href={buildWhatsAppUrl({
+                  phone: config.whatsappNumber,
+                  packageLabel: confirmation.label,
+                  jurisdiction: confirmation.jurisdiction,
+                  visaCount: confirmation.visaCount,
+                  estimatedAed: confirmation.aed,
+                  countryCode,
+                  trackingCode: confirmation.trackingCode,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1F65ED] hover:text-[#0C1A38]"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Fast-Track {confirmation.trackingCode} on WhatsApp</span>
+              </a>
               <button
                 type="button"
                 onClick={() => setConfirmation(null)}
@@ -358,12 +402,16 @@ export function HeroExpressForm({
                 1. Full Name *
               </label>
               <input
+                ref={nameInputRef}
                 id="hero-full-name"
                 type="text"
                 required
                 maxLength={120}
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  if (errorMsg) setErrorMsg('');
+                }}
                 placeholder="e.g. Tariq Al Mansoor"
                 className="w-full h-11 px-3.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white text-sm text-[#0C1A38] focus:outline-none focus:ring-2 focus:ring-[#1F65ED]"
               />
@@ -446,12 +494,13 @@ export function HeroExpressForm({
             </div>
 
             {errorMsg && (
-              <p
+              <div
                 role="alert"
-                className="text-xs font-medium text-[#0C1A38] bg-[#F8FAFC] border border-[#1F65ED] rounded-lg px-3 py-2"
+                className="flex items-start gap-2 text-xs font-medium text-red-800 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"
               >
-                {errorMsg}
-              </p>
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
+              </div>
             )}
 
             <button
@@ -459,7 +508,11 @@ export function HeroExpressForm({
               disabled={submitting}
               className="w-full py-4 px-5 rounded-lg bg-[#1F65ED] hover:bg-[#1750c4] disabled:opacity-60 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-sm transition-colors"
             >
-              <Mail className="w-4 h-4 shrink-0" />
+              {submitting ? (
+                <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+              ) : (
+                <Mail className="w-4 h-4 shrink-0" />
+              )}
               <span>
                 {submitting
                   ? 'Submitting & Generating Tracking ID...'
@@ -467,10 +520,21 @@ export function HeroExpressForm({
               </span>
             </button>
 
-            <p className="flex items-center justify-center gap-1.5 text-xs font-medium text-[#475569] text-center pt-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#1F65ED] shrink-0" />
-              <span>Instant Email Confirmation · Live Tracking ID · No Spam</span>
-            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs">
+              <p className="flex items-center gap-1.5 font-medium text-[#475569]">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#1F65ED] shrink-0" />
+                <span>Instant Email · Live Tracking ID</span>
+              </p>
+              <a
+                href={prefilledWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-bold text-[#1F65ED] hover:text-[#0C1A38]"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Or Quote on WhatsApp</span>
+              </a>
+            </div>
           </form>
         )}
       </div>

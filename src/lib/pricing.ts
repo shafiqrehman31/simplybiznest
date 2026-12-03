@@ -16,12 +16,59 @@ export const BUSINESS_ACTIVITIES: ActivityOption[] = [
   { label: 'Fintech & Web3 Advisory', surchargeAed: 1500, codeHint: '6209 · Digital Infrastructure' },
 ];
 
+export interface PackageTierConfig {
+  id: 'zero-visa' | 'one-visa' | 'mainland';
+  name: string;
+  jurisdiction: Jurisdiction;
+  visas: number;
+  govtFeeAed: number;
+  serviceFeeAed: number;
+  year1TotalAed: number;
+  year2RenewalAed: number;
+}
+
+export const PACKAGE_PRICING = {
+  zeroVisa: {
+    id: 'zero-visa',
+    name: 'Zero-Visa Free Zone',
+    jurisdiction: 'Free Zone',
+    visas: 0,
+    govtFeeAed: 4499,
+    serviceFeeAed: 1500,
+    year1TotalAed: 5999,
+    year2RenewalAed: 5750,
+  },
+  oneVisa: {
+    id: 'one-visa',
+    name: '1-Visa Resident Free Zone',
+    jurisdiction: 'Free Zone',
+    visas: 1,
+    govtFeeAed: 8500,
+    serviceFeeAed: 2000,
+    year1TotalAed: 10500,
+    year2RenewalAed: 9900,
+  },
+  mainland: {
+    id: 'mainland',
+    name: 'Dubai Mainland DET LLC',
+    jurisdiction: 'Mainland',
+    visas: 0,
+    govtFeeAed: 8699,
+    serviceFeeAed: 2300,
+    year1TotalAed: 10999,
+    year2RenewalAed: 10400,
+  },
+} as const satisfies Record<string, PackageTierConfig>;
+
 export interface CostBreakdown {
   licenseFeeAed: number;
   establishmentCardAed: number;
   visaAllocationAed: number;
   emiratesIdMedicalAed: number;
   bankingDeskAed: number;
+  govtFeeAed: number;
+  serviceFeeAed: number;
+  year2RenewalAed: number;
   totalAed: number;
   totalUsd: number;
 }
@@ -44,7 +91,7 @@ export function calculateSetupCost(
 
     // Align 1-visa total directly with config.oneVisaPriceAed when using standard activity
     const oneVisaDelta = Math.max(2400, config.oneVisaPriceAed - config.zeroVisaPriceAed - 1850);
-    const perVisaAllocation = Math.max(2400, oneVisaDelta - 1150);
+    const perVisaAllocation = Math.max(1500, oneVisaDelta - 1150);
     const visaAllocationAed = safeVisas > 0 ? safeVisas * perVisaAllocation : 0;
     const emiratesIdMedicalAed = safeVisas > 0 ? safeVisas * 1150 : 0;
     const bankingDeskAed = 0; // Included in all simplybiznest.com packages
@@ -53,12 +100,25 @@ export function calculateSetupCost(
       baseLicense + establishmentCardAed + visaAllocationAed + emiratesIdMedicalAed + bankingDeskAed;
     const totalUsd = Math.round(totalAed / AED_TO_USD_RATE);
 
+    const serviceFeeAed =
+      safeVisas === 0
+        ? PACKAGE_PRICING.zeroVisa.serviceFeeAed
+        : PACKAGE_PRICING.oneVisa.serviceFeeAed + Math.max(0, safeVisas - 1) * 350;
+    const govtFeeAed = Math.max(0, totalAed - serviceFeeAed);
+    const year2RenewalAed =
+      safeVisas === 0
+        ? PACKAGE_PRICING.zeroVisa.year2RenewalAed + surcharge
+        : PACKAGE_PRICING.oneVisa.year2RenewalAed + Math.max(0, safeVisas - 1) * 3800 + surcharge;
+
     return {
       licenseFeeAed: baseLicense,
       establishmentCardAed,
       visaAllocationAed,
       emiratesIdMedicalAed,
       bankingDeskAed,
+      govtFeeAed,
+      serviceFeeAed,
+      year2RenewalAed,
       totalAed,
       totalUsd,
     };
@@ -74,6 +134,11 @@ export function calculateSetupCost(
   const totalAed =
     licenseFeeAed + establishmentCardAed + visaAllocationAed + emiratesIdMedicalAed + bankingDeskAed;
   const totalUsd = Math.round(totalAed / AED_TO_USD_RATE);
+  const serviceFeeAed =
+    PACKAGE_PRICING.mainland.serviceFeeAed + safeVisas * 350;
+  const govtFeeAed = Math.max(0, totalAed - serviceFeeAed);
+  const year2RenewalAed =
+    PACKAGE_PRICING.mainland.year2RenewalAed + safeVisas * 4100 + surcharge;
 
   return {
     licenseFeeAed,
@@ -81,6 +146,9 @@ export function calculateSetupCost(
     visaAllocationAed,
     emiratesIdMedicalAed,
     bankingDeskAed,
+    govtFeeAed,
+    serviceFeeAed,
+    year2RenewalAed,
     totalAed,
     totalUsd,
   };

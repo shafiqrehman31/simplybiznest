@@ -1,6 +1,7 @@
 import { Menu, MessageCircle, X } from 'lucide-react';
 import { useState } from 'react';
 import { DEFAULT_HEADER_LOGO } from '../data/defaults';
+import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { SiteConfig } from '../types';
 
 interface HeaderProps {
@@ -20,9 +21,15 @@ const HEADER_LINKS = [
 export function Header({ config, activeSlug, onNavigate, onJumpToSection }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const waUrl = `https://wa.me/${config.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-    'Hi SimplyBizNest team, I would like to speak with a UAE setup expert.'
-  )}`;
+  const sectionMap: Record<string, string> = {
+    'free-zones': 'UAE Free Zone Company Formation',
+    mainland: 'Dubai Mainland DET LLC Formation',
+    banking: 'UAE Corporate Banking KYC',
+  };
+  const waUrl = buildWhatsAppUrl({
+    phone: config.whatsappNumber,
+    section: sectionMap[activeSlug] || 'UAE Business Setup',
+  });
 
   const handleLinkClick = (link: (typeof HEADER_LINKS)[number]) => {
     setMobileOpen(false);

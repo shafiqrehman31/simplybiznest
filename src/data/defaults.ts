@@ -1,3 +1,5 @@
+import { PACKAGE_PRICING } from '../lib/pricing';
+import { DEFAULT_WHATSAPP_NUMBER } from '../lib/whatsapp';
 import { BlogPost, InventorySlot, NavMenuItem, SiteConfig } from '../types';
 
 export const DEFAULT_HEADER_LOGO = '/assets/aistudio/Simply-Biz-Nest-Logo_466db8b5.png';
@@ -11,13 +13,13 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   faviconUrl: DEFAULT_FAVICON,
   heroHeadline: 'Launch Your UAE Free Zone or Mainland Company in 48 Hours',
   heroSubheadline:
-    'VIP Express Desk formation starting at AED 6,499 with transparent government-vs-service fee splits, live milestone tracking, and pre-vetted UAE corporate banking coordination.',
-  whatsappNumber: '971500000000',
+    `VIP Express Desk formation starting at AED ${PACKAGE_PRICING.zeroVisa.year1TotalAed.toLocaleString()} with transparent government-vs-service fee splits, live milestone tracking, and pre-vetted UAE corporate banking coordination.`,
+  whatsappNumber: DEFAULT_WHATSAPP_NUMBER,
   contactEmail: 'info@simplybiznest.com',
   promoNotice: '',
-  zeroVisaPriceAed: 6499,
-  oneVisaPriceAed: 11200,
-  mainlandPriceAed: 11800,
+  zeroVisaPriceAed: PACKAGE_PRICING.zeroVisa.year1TotalAed,
+  oneVisaPriceAed: PACKAGE_PRICING.oneVisa.year1TotalAed,
+  mainlandPriceAed: PACKAGE_PRICING.mainland.year1TotalAed,
   socialLinkedin: 'https://www.linkedin.com/company/simplybiznest',
   socialInstagram: 'https://www.instagram.com/simplybiznest',
   socialFacebook: 'https://www.facebook.com/simplybiznest',
@@ -88,7 +90,7 @@ export const DEFAULT_BLOG_POSTS: BlogPost[] = [
     publishedAt: 'November 2026',
     excerpt:
       'Compare ownership rules, Ejari lease requirements, UAE domestic B2B invoicing, and annual renewal economics between Free Zone authorities and Dubai DET Mainland LLCs.',
-    content: `Selecting between a Dubai Free Zone entity and a Dubai Department of Economy & Tourism (DET) Mainland LLC depends primarily on where your customers sit and whether you require physical retail or onshore government contracting.\n\n1. Market Access & Invoicing\nFree Zone entities excel for international consulting, software engineering, e-commerce, and cross-border trading. If your revenue comes from outside the UAE or from other Free Zone corporations, a Free Zone license avoids mandatory commercial office leases. By contrast, a Mainland DET LLC can invoice UAE onshore consumers, bid on federal tenders, and operate retail storefronts across Dubai.\n\n2. Office & Ejari Economics\nFree Zone packages start from AED 6,499 with a compliant Flexi Desk or shared workspace certificate, whereas Mainland LLCs typically require a registered Ejari tenancy or approved business center desk.\n\n3. Visa Scalability\nEntry-level Free Zone licenses comfortably accommodate 0 to 6 residency visas, while Mainland DET entities scale into double-digit headcount allocations tied to office square footage (approx. 9 sqm per visa).`,
+    content: `Selecting between a Dubai Free Zone entity and a Dubai Department of Economy & Tourism (DET) Mainland LLC depends primarily on where your customers sit and whether you require physical retail or onshore government contracting.\n\n1. Market Access & Invoicing\nFree Zone entities excel for international consulting, software engineering, e-commerce, and cross-border trading. If your revenue comes from outside the UAE or from other Free Zone corporations, a Free Zone license avoids mandatory commercial office leases. By contrast, a Mainland DET LLC can invoice UAE onshore consumers, bid on federal tenders, and operate retail storefronts across Dubai.\n\n2. Office & Ejari Economics\nFree Zone packages start from AED ${PACKAGE_PRICING.zeroVisa.year1TotalAed.toLocaleString()} with a compliant Flexi Desk or shared workspace certificate, whereas Mainland LLCs typically require a registered Ejari tenancy or approved business center desk.\n\n3. Visa Scalability\nEntry-level Free Zone licenses comfortably accommodate 0 to 6 residency visas, while Mainland DET entities scale into double-digit headcount allocations tied to office square footage (approx. 9 sqm per visa).`,
     visible: true,
   },
   {
@@ -156,11 +158,11 @@ export const FREE_ZONE_COMPARISON_LIST = [
   {
     zone: 'Northern Emirates / Express Zone',
     badge: 'VIP Express Entry',
-    zeroVisaAed: 6499,
-    oneVisaAed: 11200,
+    zeroVisaAed: PACKAGE_PRICING.zeroVisa.year1TotalAed,
+    oneVisaAed: PACKAGE_PRICING.oneVisa.year1TotalAed,
     highlights: [
-      'Entry-level 0-Visa license at AED 6,499 all-in (Govt + Express Desk)',
-      'Fast-track 1-Visa UAE residency package at AED 11,200 total',
+      `Entry-level 0-Visa license at AED ${PACKAGE_PRICING.zeroVisa.year1TotalAed.toLocaleString()} all-in (Govt + Express Desk)`,
+      `Fast-track 1-Visa UAE residency package at AED ${PACKAGE_PRICING.oneVisa.year1TotalAed.toLocaleString()} total`,
       'Full 100% foreign ownership and capital repatriation',
     ],
   },
@@ -187,6 +189,7 @@ export const BANKING_PARTNERS = [
     category: 'Digital Multi-Currency Bank',
     timeline: '2–5 Business Days post-EID',
     minBalance: 'AED 0–3,000 tier dependent',
+    bestFor: 'Solo founders, SaaS & digital consultancies',
     criteria: [
       'Valid UAE Trade License, MOA & Share Certificate',
       'Active UAE Emirates ID & UAE mobile number for biometric KYC',
@@ -198,6 +201,7 @@ export const BANKING_PARTNERS = [
     category: 'Tier-1 SME Digital Banking',
     timeline: '5–10 Business Days',
     minBalance: 'AED 25,000 average monthly balance',
+    bestFor: 'SMEs seeking Tier-1 clearing & trade finance',
     criteria: [
       '6-month personal bank statements for all 25%+ UBOs',
       'Projected annual turnover, supplier & client country matrix',
@@ -209,6 +213,7 @@ export const BANKING_PARTNERS = [
     category: 'Commercial & Trading Desk',
     timeline: '7–14 Business Days',
     minBalance: 'AED 25,000–50,000 tier dependent',
+    bestFor: 'General trading, import/export & Mainland LLCs',
     criteria: [
       'Comprehensive UBO source-of-wealth & source-of-funds dossier',
       'Commercial invoices, bills of lading, or Ejari tenancy (for Mainland)',
@@ -217,28 +222,46 @@ export const BANKING_PARTNERS = [
   },
 ];
 
-export const DEFAULT_FAQS = [
-  {
-    q: 'What is actually included in the AED 6,499 Free Zone and AED 11,800 Dubai Mainland packages?',
-    a: 'Every SimplyBizNest quote separates exact Government/Authority tariffs from our VIP Express Desk service fee. The AED 6,499 Zero-Visa Free Zone package covers AED 4,999 in authority license/registration fees plus AED 1,500 for end-to-end filing, MOA drafting, and KYC banking prep. Dubai Mainland DET starts at AED 11,800 (AED 9,500 DET government & TASHEEL fees + AED 2,300 service charge).',
-  },
-  {
-    q: 'How fast can I get my UAE Trade License with the VIP Express Desk?',
-    a: 'Once your passport KYC and trade name choices are submitted, digital e-licenses for Express Free Zones are typically issued within 48 hours to 3 working days. Dubai Mainland DET instant-license structures can be registered within 24 to 72 hours.',
-  },
-  {
-    q: 'Are Year 2 renewal costs inflated or marked up later?',
-    a: 'No. We publish Year 2 authority renewal schedules upfront before you incorporate (AED 5,750 for 0-Visa Free Zone, AED 9,900 for 1-Visa Resident renewal/admin, and AED 10,400 for Dubai Mainland DET excluding optional physical Ejari). There are zero hidden sponsor fees.',
-  },
-  {
-    q: 'Does SimplyBizNest guarantee 100% UAE corporate bank account approval?',
-    a: 'No ethical formation firm can legally guarantee a bank decision—final KYC approval always rests with the regulated UAE financial institution. Instead, our banking desk audits your UBO background, website, activity code, and 6-month statements before introduction to Wio Business, Mashreq NeoBiz, or RAKBANK to prevent avoidable rejections.',
-  },
-  {
-    q: 'Do I need to fly to Dubai if I choose the 0-Visa or 1-Visa setup?',
-    a: 'For 0-Visa company formation, everything—from trade name reservation to e-license issuance—is completed 100% remotely. If you select the 1-Visa Resident package (AED 11,200), you only visit Dubai for 3 to 5 working days once your entry permit is ready to complete your medical test and Emirates ID biometrics.',
-  },
-];
+export function getSyncedFaqs(
+  pricing: Pick<SiteConfig, 'zeroVisaPriceAed' | 'oneVisaPriceAed' | 'mainlandPriceAed'> = DEFAULT_SITE_CONFIG
+) {
+  const zeroTotal = pricing.zeroVisaPriceAed || PACKAGE_PRICING.zeroVisa.year1TotalAed;
+  const zeroService = PACKAGE_PRICING.zeroVisa.serviceFeeAed;
+  const zeroGovt = Math.max(0, zeroTotal - zeroService);
+
+  const oneTotal = pricing.oneVisaPriceAed || PACKAGE_PRICING.oneVisa.year1TotalAed;
+  const oneService = PACKAGE_PRICING.oneVisa.serviceFeeAed;
+  const oneGovt = Math.max(0, oneTotal - oneService);
+
+  const mainlandTotal = pricing.mainlandPriceAed || PACKAGE_PRICING.mainland.year1TotalAed;
+  const mainlandService = PACKAGE_PRICING.mainland.serviceFeeAed;
+  const mainlandGovt = Math.max(0, mainlandTotal - mainlandService);
+
+  return [
+    {
+      q: `What is actually included in the AED ${zeroTotal.toLocaleString()} Free Zone and AED ${mainlandTotal.toLocaleString()} Dubai Mainland packages?`,
+      a: `Every SimplyBizNest quote separates exact Government/Authority tariffs from our VIP Express Desk service fee. The AED ${zeroTotal.toLocaleString()} Zero-Visa Free Zone package covers AED ${zeroGovt.toLocaleString()} in authority license/registration fees plus AED ${zeroService.toLocaleString()} for end-to-end filing, MOA drafting, and KYC banking prep. The 1-Visa Resident Free Zone package is AED ${oneTotal.toLocaleString()} (AED ${oneGovt.toLocaleString()} authority & immigration fees + AED ${oneService.toLocaleString()} service charge), and Dubai Mainland DET starts at AED ${mainlandTotal.toLocaleString()} (AED ${mainlandGovt.toLocaleString()} DET government & TASHEEL fees + AED ${mainlandService.toLocaleString()} service charge).`,
+    },
+    {
+      q: 'How fast can I get my UAE Trade License with the VIP Express Desk?',
+      a: 'Once your passport KYC and trade name choices are submitted, digital e-licenses for Express Free Zones are typically issued within 48 hours to 3 working days. Dubai Mainland DET instant-license structures can be registered within 24 to 72 hours.',
+    },
+    {
+      q: 'Are Year 2 renewal costs inflated or marked up later?',
+      a: `No. We publish Year 2 authority renewal caps upfront before you incorporate (AED ${PACKAGE_PRICING.zeroVisa.year2RenewalAed.toLocaleString()} / yr for 0-Visa Free Zone, AED ${PACKAGE_PRICING.oneVisa.year2RenewalAed.toLocaleString()} / yr for 1-Visa Resident renewal/admin, and AED ${PACKAGE_PRICING.mainland.year2RenewalAed.toLocaleString()} / yr for Dubai Mainland DET excluding optional physical Ejari). There are zero hidden sponsor fees.`,
+    },
+    {
+      q: 'Does SimplyBizNest guarantee 100% UAE corporate bank account approval?',
+      a: 'No ethical formation firm can legally guarantee a bank decision—final KYC approval always rests with the regulated UAE financial institution. Instead, our banking desk audits your UBO background, website, activity code, and 6-month statements before introduction to Wio Business, Mashreq NeoBiz, or RAKBANK to prevent avoidable rejections.',
+    },
+    {
+      q: 'Do I need to fly to Dubai if I choose the 0-Visa or 1-Visa setup?',
+      a: `For 0-Visa company formation (AED ${zeroTotal.toLocaleString()}), everything—from trade name reservation to e-license issuance—is completed 100% remotely. If you select the 1-Visa Resident package (AED ${oneTotal.toLocaleString()}), you only visit Dubai for 3 to 5 working days once your entry permit is ready to complete your medical test and Emirates ID biometrics.`,
+    },
+  ];
+}
+
+export const DEFAULT_FAQS = getSyncedFaqs();
 
 export const DEFAULT_INVENTORY_SEED: Omit<InventorySlot, 'id'>[] = [
   {
