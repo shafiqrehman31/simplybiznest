@@ -14,9 +14,9 @@ const SAMPLE_MANDATE: OrderStatusRecord = {
   activity: 'Management & Strategy Consultancy',
   visaCount: 1,
   estimatedAed: PACKAGE_PRICING.oneVisa.year1TotalAed,
-  status: 'E-License Issued',
+  status: 'Trade Name',
   milestoneIndex: 3,
-  note: 'Sample preview: Trade License & digital MOA issued; Establishment Card filing in progress.',
+  note: 'Sample preview: Trade name reservation confirmed and initial filing / MOA preparation underway ahead of e-license issuance.',
 };
 
 export function LiveTrackerSection({ externalCode }: LiveTrackerSectionProps) {
