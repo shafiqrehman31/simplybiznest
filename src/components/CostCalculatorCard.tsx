@@ -142,17 +142,19 @@ export function CostCalculatorCard({
             }),
           });
           const emailData = (await emailRes.json().catch(() => ({}))) as {
+            delivered?: boolean;
             message?: string;
             error?: string;
           };
-          if (emailRes.ok) {
+          if (emailRes.ok && emailData.delivered !== false && !emailData.error) {
             setEmailNotice(
               emailData.message ||
                 `Confirmation email with SimplyBizNest Company Profile PDF sent to ${cleanEmail}.`,
             );
           } else {
             setEmailNotice(
-              emailData.error ||
+              emailData.message ||
+                emailData.error ||
                 `Tracking ID saved. Email delivery could not complete right now.`,
             );
           }

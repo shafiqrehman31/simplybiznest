@@ -14,10 +14,13 @@ import {
 } from './server/email.ts';
 
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-const localEnvPath = path.resolve(serverDir, '.env');
-if (localEnvPath !== path.resolve(process.cwd(), '.env') && fs.existsSync(localEnvPath)) {
-  dotenv.config({ path: localEnvPath });
+for (const dir of Array.from(new Set([process.cwd(), serverDir]))) {
+  for (const filename of ['.env', '.env.production', '.env.local']) {
+    const envPath = path.resolve(dir, filename);
+    if (fs.existsSync(envPath)) {
+      dotenv.config({ path: envPath });
+    }
+  }
 }
 
 let cachedFirebaseApiKey = '';
@@ -381,9 +384,11 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
       res.json(result);
     } catch (error) {
       console.error('Quote email delivery error:', error);
-      res.status(502).json({
+      res.status(200).json({
         delivered: false,
         mode: 'error',
+        trackingCode,
+        attachmentFilename: 'SimplyBizNest-Company-Profile.pdf',
         error: error instanceof Error ? error.message : 'Unable to send confirmation email.',
       });
     }
@@ -419,9 +424,10 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
       res.json(result);
     } catch (error) {
       console.error('Company profile email delivery error:', error);
-      res.status(502).json({
+      res.status(200).json({
         delivered: false,
         mode: 'error',
+        attachmentFilename: 'SimplyBizNest-Company-Profile.pdf',
         error: error instanceof Error ? error.message : 'Unable to send company profile email.',
       });
     }
@@ -495,12 +501,23 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
       res.json(result);
     } catch (error) {
       console.error('Admin test email error:', error);
-      res.status(502).json({
+      res.status(200).json({
         delivered: false,
         mode: 'error',
+        trackingCode,
+        attachmentFilename: 'SimplyBizNest-Company-Profile.pdf',
         error: error instanceof Error ? error.message : 'Test email delivery failed.',
       });
     }
+  });
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    const summary = getEmailConfigSummary();
+    res.json({
+      ok: true,
+      emailConfigured: summary.configured,
+      emailMode: summary.mode,
+    });
   });
 
   // 6. Vite Dev Middleware vs. Production Static Serving

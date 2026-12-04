@@ -101,10 +101,13 @@ function resolveMailEnv() {
   const smtpHost = rawHost || (inferredZoho ? 'smtp.zoho.com' : '');
   const rawPort = Number(stripWrappingQuotes(process.env.SMTP_PORT) || 0);
   const smtpPort = rawPort || (inferredZoho ? 465 : 587);
+  const rawSecure = stripWrappingQuotes(process.env.SMTP_SECURE).toLowerCase();
   const smtpSecure =
-    stripWrappingQuotes(process.env.SMTP_SECURE) === 'true' ||
-    smtpPort === 465 ||
-    (inferredZoho && stripWrappingQuotes(process.env.SMTP_SECURE) !== 'false');
+    smtpPort === 465
+      ? true
+      : smtpPort === 587
+        ? false
+        : rawSecure === 'true';
   const smtpFrom =
     stripWrappingQuotes(process.env.SMTP_FROM) ||
     (smtpUser ? `SimplyBizNest <${smtpUser}>` : 'SimplyBizNest <info@simplybiznest.com>');
@@ -576,16 +579,89 @@ async function dispatchEmailWithPdf(opts: {
           host,
           port,
           secure,
-          connectionTimeout: 7000,
-          greetingTimeout: 7000,
-          socketTimeout: 12000,
+          connectionTimeout: 4000,
+          greetingTimeout: 4000,
+          socketTimeout: 6000,
           auth: {
             user: smtpUser,
             pass: smtpPass,
           },
         });
-    return transporter.sendMail(mailOptions);
+    const sendPromise = transporter.sendMail(mailOptions);
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => {
+        try {
+          transporter.close();
+        } catch {
+          // ignore close error
+        }
+        reject(new Error(`SMTP timeout connecting to ${host}:${port}`));
+      }, 9000)
+    );
+    return Promise.race([sendPromise, timeoutPromise]);
   };
+
+  if (!smtpUrl) {
+    const primaryProbe = await probeTcp(smtpHost, smtpPort, 2500);
+    if (!primaryProbe.reachable) {
+      const isSimplyBizHost =
+        smtpHost.toLowerCase() === 'mail.simplybiznest.com' ||
+        smtpHost.toLowerCase() === 'simplybiznest.com';
+
+      if (isSimplyBizHost) {
+        const [zoho465, zoho587, godaddy465] = await Promise.all([
+          probeTcp('smtp.zoho.com', 465, 2500),
+          probeTcp('smtp.zoho.com', 587, 2500),
+          probeTcp('smtpout.secureserver.net', 465, 2500),
+        ]);
+
+        const fallbackAttempts: Array<{ host: string; port: number; secure: boolean; label: string }> = [];
+        if (zoho465.reachable) {
+          fallbackAttempts.push({ host: 'smtp.zoho.com', port: 465, secure: true, label: 'Zoho Mail' });
+        } else if (zoho587.reachable) {
+          fallbackAttempts.push({ host: 'smtp.zoho.com', port: 587, secure: false, label: 'Zoho Mail' });
+        }
+        if (godaddy465.reachable) {
+          fallbackAttempts.push({
+            host: 'smtpout.secureserver.net',
+            port: 465,
+            secure: true,
+            label: 'GoDaddy relay',
+          });
+        }
+
+        if (fallbackAttempts.length === 0) {
+          throw new Error(
+            `Outbound SMTP ports appear blocked on this host (${smtpHost}:${smtpPort}: ${primaryProbe.detail}; smtp.zoho.com:465: ${zoho465.detail}; smtpout.secureserver.net:465: ${godaddy465.detail}). Use RESEND_API_KEY (HTTPS port 443) for reliable inbox delivery.`
+          );
+        }
+
+        const errors: string[] = [`${smtpHost}:${smtpPort} (${primaryProbe.detail})`];
+        for (const attempt of fallbackAttempts) {
+          try {
+            const info = await sendViaHost(attempt.host, attempt.port, attempt.secure);
+            return {
+              delivered: true,
+              mode: 'smtp',
+              trackingCode: opts.trackingCode,
+              subject: opts.subject,
+              messageId: info.messageId,
+              attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
+              message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} attached sent to ${opts.toEmail} via ${attempt.label}.`,
+            };
+          } catch (attemptErr) {
+            const msg = attemptErr instanceof Error ? attemptErr.message : String(attemptErr);
+            errors.push(`${attempt.host}:${attempt.port} (${msg})`);
+          }
+        }
+        throw new Error(`SMTP delivery failed: ${errors.join(' | ')}`);
+      }
+
+      throw new Error(
+        `Cannot reach SMTP server ${smtpHost}:${smtpPort} (${primaryProbe.detail}). If your host blocks outbound SMTP ports 465/587, set RESEND_API_KEY (HTTPS port 443) in .env / Secrets.`
+      );
+    }
+  }
 
   try {
     const info = await sendViaHost(smtpHost, smtpPort, smtpSecure);
@@ -600,52 +676,7 @@ async function dispatchEmailWithPdf(opts: {
     };
   } catch (primaryErr) {
     const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
-    const isNetworkOrDnsFailure =
-      /timeout|ETIMEDOUT|ENOTFOUND|ECONNREFUSED|EHOSTUNREACH/i.test(primaryMsg);
-
-    // Smart relay fallback if mail.simplybiznest.com is firewalled on ports 465/587
-    if (
-      !smtpUrl &&
-      isNetworkOrDnsFailure &&
-      (smtpHost.toLowerCase() === 'mail.simplybiznest.com' ||
-        smtpHost.toLowerCase() === 'simplybiznest.com')
-    ) {
-      let zohoMsg = '';
-      try {
-        const zohoInfo = await sendViaHost('smtp.zoho.com', 465, true);
-        return {
-          delivered: true,
-          mode: 'smtp',
-          trackingCode: opts.trackingCode,
-          subject: opts.subject,
-          messageId: zohoInfo.messageId,
-          attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-          message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} attached sent to ${opts.toEmail} via Zoho Mail.`,
-        };
-      } catch (zohoErr) {
-        zohoMsg = zohoErr instanceof Error ? zohoErr.message : String(zohoErr);
-      }
-
-      try {
-        const relayInfo = await sendViaHost('smtpout.secureserver.net', 465, true);
-        return {
-          delivered: true,
-          mode: 'smtp',
-          trackingCode: opts.trackingCode,
-          subject: opts.subject,
-          messageId: relayInfo.messageId,
-          attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-          message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} attached sent to ${opts.toEmail} via GoDaddy relay.`,
-        };
-      } catch (relayErr) {
-        const relayMsg = relayErr instanceof Error ? relayErr.message : String(relayErr);
-        throw new Error(
-          `Primary SMTP (${smtpHost}:${smtpPort}) failed: ${primaryMsg}. Zoho SMTP (smtp.zoho.com:465) returned: ${zohoMsg}. GoDaddy relay (smtpout.secureserver.net:465) returned: ${relayMsg}.`
-        );
-      }
-    }
-
-    throw primaryErr;
+    throw new Error(`SMTP (${smtpHost}:${smtpPort}) failed: ${primaryMsg}`);
   }
 }
 
