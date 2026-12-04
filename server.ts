@@ -14,7 +14,7 @@ import {
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
-const PORT = 3000;
+const port = process.env.PORT || 3000;
 
 let cachedFirebaseApiKey = '';
 function getFirebaseApiKey(): string {
