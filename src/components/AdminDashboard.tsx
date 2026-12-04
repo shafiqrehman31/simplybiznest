@@ -8,8 +8,10 @@ import {
   FileText,
   Layers,
   LogOut,
+  Mail,
   Plus,
   RefreshCw,
+  Send,
   Settings,
   Trash2,
 } from 'lucide-react';
@@ -47,7 +49,7 @@ import {
   SiteConfig,
 } from '../types';
 
-type AdminTab = 'overview' | 'orders' | 'inventory' | 'pipedrive' | 'cms';
+type AdminTab = 'overview' | 'orders' | 'inventory' | 'pipedrive' | 'email' | 'cms';
 
 interface AdminDashboardProps {
   config: SiteConfig;
@@ -79,6 +81,32 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
     configured: false,
     domain: null,
   });
+
+  // Email & Test Sender state
+  const [emailStatus, setEmailStatus] = useState<{
+    configured: boolean;
+    mode: string;
+    host: string;
+    port: number;
+    secure: boolean;
+    from: string;
+    hasUser: boolean;
+    hasPass: boolean;
+    missingKeys?: string[];
+  } | null>(null);
+  const [emailProbes, setEmailProbes] = useState<
+    Array<{ target: string; port: number; reachable: boolean; latencyMs: number; detail: string }>
+  >([]);
+  const [diagnosingEmail, setDiagnosingEmail] = useState(false);
+  const [testToEmail, setTestToEmail] = useState('');
+  const [testFullName, setTestFullName] = useState('Test Applicant');
+  const [testTrackingCode, setTestTrackingCode] = useState('SBN-TEST01');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+  const [testEmailResult, setTestEmailResult] = useState<{
+    ok: boolean;
+    title: string;
+    detail: string;
+  } | null>(null);
 
   // Inventory create form
   const [newSlotName, setNewSlotName] = useState('');
@@ -117,6 +145,23 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
 
   useEffect(() => {
     if (!authReady || !user) return;
+
+    if (!testToEmail && user.email) {
+      setTestToEmail(user.email);
+    }
+
+    user
+      .getIdToken()
+      .then((token) =>
+        fetch('/api/admin/email-status', {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+      )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setEmailStatus(d);
+      })
+      .catch(() => {});
 
     const unsubs = [
       subscribeOrders(setOrders),
@@ -266,6 +311,91 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
     setEditingPost(null);
   };
 
+  const handleRunEmailDiagnose = async () => {
+    if (!user) return;
+    setDiagnosingEmail(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/admin/email-diagnose', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = (await res.json()) as {
+        config?: typeof emailStatus;
+        probes?: typeof emailProbes;
+      };
+      if (data.config) setEmailStatus(data.config);
+      if (Array.isArray(data.probes)) setEmailProbes(data.probes);
+    } catch {
+      // ignore probe UI error
+    } finally {
+      setDiagnosingEmail(false);
+    }
+  };
+
+  const handleSendTestEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setSendingTestEmail(true);
+    setTestEmailResult(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/admin/test-email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          toEmail: testToEmail.trim(),
+          fullName: testFullName.trim() || 'Test Applicant',
+          trackingCode: testTrackingCode.trim().toUpperCase() || 'SBN-TEST01',
+          appUrl: window.location.origin,
+        }),
+      });
+      const raw = await res.text();
+      let data: {
+        delivered?: boolean;
+        mode?: string;
+        messageId?: string;
+        message?: string;
+        error?: string;
+      } = {};
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        setTestEmailResult({
+          ok: false,
+          title: `Endpoint Returned HTTP ${res.status} (Non-JSON)`,
+          detail: 'Ensure the Node server (server.ts) is running to handle /api/admin/test-email.',
+        });
+        return;
+      }
+
+      if (data.delivered) {
+        setTestEmailResult({
+          ok: true,
+          title: `Test Email Sent via ${data.mode?.toUpperCase() || 'SMTP'}`,
+          detail: `${data.message}${data.messageId ? ` (Message ID: ${data.messageId})` : ''}`,
+        });
+      } else {
+        setTestEmailResult({
+          ok: false,
+          title: 'Email Delivery Failed',
+          detail: data.error || data.message || `HTTP ${res.status}`,
+        });
+      }
+    } catch (err) {
+      setTestEmailResult({
+        ok: false,
+        title: 'Request Failed',
+        detail: err instanceof Error ? err.message : 'Network error reaching test email endpoint.',
+      });
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
+
   // Sign-in Gate
   if (!authReady) {
     return (
@@ -345,6 +475,7 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
     { id: 'orders', label: 'Orders & Exports', icon: FileText },
     { id: 'inventory', label: 'Inventory & Alerts', icon: Layers },
     { id: 'pipedrive', label: 'Pipedrive CRM Sync', icon: RefreshCw },
+    { id: 'email', label: 'Email & Test', icon: Mail },
     { id: 'cms', label: 'CMS & Blog', icon: Settings },
   ];
 
@@ -924,7 +1055,230 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
           </div>
         )}
 
-        {/* TAB 5: CMS & BLOG */}
+        {/* TAB 5: EMAIL DIAGNOSTICS & TEST SENDER */}
+        {activeTab === 'email' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-bold text-[#0C1A38]">Email Delivery &amp; Test Sender</h1>
+                <p className="text-sm text-[#475569]">
+                  Verify outgoing email configuration and send a test quote receipt from{' '}
+                  <span className="font-mono font-bold text-[#0C1A38]">
+                    {emailStatus?.from || 'info@simplybiznest.com'}
+                  </span>{' '}
+                  to any email address.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRunEmailDiagnose}
+                disabled={diagnosingEmail}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#0C1A38] text-[#0C1A38] hover:bg-[#0C1A38] hover:text-white text-sm font-bold disabled:opacity-50 transition-colors"
+              >
+                <RefreshCw className={`w-4 h-4 ${diagnosingEmail ? 'animate-spin' : ''}`} />
+                <span>{diagnosingEmail ? 'Testing Ports...' : 'Run Connectivity Check'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left: Test Email Form */}
+              <div className="lg:col-span-6 bg-white border border-[#E2E8F0] rounded-xl p-6">
+                <h2 className="text-base font-bold text-[#0C1A38] pb-3 border-b border-[#E2E8F0]">
+                  Send Test Email from info@simplybiznest.com
+                </h2>
+
+                <form onSubmit={handleSendTestEmail} className="mt-4 space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[#475569] mb-1">
+                      From Sender
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={emailStatus?.from || 'SimplyBizNest <info@simplybiznest.com>'}
+                      className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] font-mono text-xs text-[#475569]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="admin-test-to"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#0C1A38] mb-1"
+                    >
+                      Send To Email Address *
+                    </label>
+                    <input
+                      id="admin-test-to"
+                      type="email"
+                      required
+                      maxLength={160}
+                      value={testToEmail}
+                      onChange={(e) => setTestToEmail(e.target.value)}
+                      placeholder="recipient@example.com"
+                      className="w-full h-11 px-3.5 rounded-lg border border-[#E2E8F0] text-sm text-[#0C1A38] focus:outline-none focus:ring-2 focus:ring-[#1F65ED]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="admin-test-name"
+                        className="block text-xs font-bold uppercase tracking-wider text-[#475569] mb-1"
+                      >
+                        Test Recipient Name
+                      </label>
+                      <input
+                        id="admin-test-name"
+                        type="text"
+                        maxLength={120}
+                        value={testFullName}
+                        onChange={(e) => setTestFullName(e.target.value)}
+                        className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm text-[#0C1A38]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-test-code"
+                        className="block text-xs font-bold uppercase tracking-wider text-[#475569] mb-1"
+                      >
+                        Sample Tracking ID
+                      </label>
+                      <input
+                        id="admin-test-code"
+                        type="text"
+                        maxLength={20}
+                        value={testTrackingCode}
+                        onChange={(e) => setTestTrackingCode(e.target.value.toUpperCase())}
+                        className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] font-mono text-sm text-[#0C1A38]"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={sendingTestEmail}
+                    className="w-full py-3 px-4 rounded-lg bg-[#1F65ED] hover:bg-[#1750c4] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>{sendingTestEmail ? 'Sending Test Email...' : 'Send Test Email Now'}</span>
+                  </button>
+                </form>
+
+                {testEmailResult && (
+                  <div
+                    className={`mt-4 rounded-lg p-4 border text-xs ${
+                      testEmailResult.ok
+                        ? 'bg-[#F8FAFC] border-[#1F65ED] text-[#0C1A38]'
+                        : 'bg-[#F8FAFC] border-[#0C1A38] text-[#0C1A38]'
+                    }`}
+                  >
+                    <p className="font-bold text-sm flex items-center gap-2">
+                      {testEmailResult.ok ? (
+                        <CheckCircle2 className="w-4 h-4 text-[#1F65ED] shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 text-[#0C1A38] shrink-0" />
+                      )}
+                      <span>{testEmailResult.title}</span>
+                    </p>
+                    <p className="mt-1.5 text-[#475569] leading-relaxed break-words">
+                      {testEmailResult.detail}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Active Config & Network Diagnostics */}
+              <div className="lg:col-span-6 space-y-6">
+                <div className="bg-white border border-[#E2E8F0] rounded-xl p-6">
+                  <h2 className="text-base font-bold text-[#0C1A38] pb-3 border-b border-[#E2E8F0]">
+                    Active Server Email Configuration
+                  </h2>
+                  <ul className="mt-3 divide-y divide-[#E2E8F0] text-xs">
+                    <li className="py-2.5 flex justify-between">
+                      <span className="text-[#475569]">Delivery Mode</span>
+                      <span className="font-mono font-bold text-[#1F65ED]">
+                        {emailStatus ? emailStatus.mode.toUpperCase() : 'Loading...'}
+                      </span>
+                    </li>
+                    <li className="py-2.5 flex justify-between">
+                      <span className="text-[#475569]">Host &amp; Port</span>
+                      <span className="font-mono font-bold text-[#0C1A38]">
+                        {emailStatus ? `${emailStatus.host}:${emailStatus.port}` : '—'}
+                      </span>
+                    </li>
+                    <li className="py-2.5 flex justify-between">
+                      <span className="text-[#475569]">SSL / TLS</span>
+                      <span className="font-mono text-[#0C1A38]">
+                        {emailStatus?.secure ? 'Enabled (SSL/TLS)' : 'STARTTLS / Plain'}
+                      </span>
+                    </li>
+                    <li className="py-2.5 flex justify-between">
+                      <span className="text-[#475569]">Credentials Loaded</span>
+                      <span className="font-mono font-bold text-[#0C1A38]">
+                        {emailStatus?.configured ? 'Yes' : 'Missing'}
+                      </span>
+                    </li>
+                  </ul>
+                  {emailStatus && !emailStatus.configured && (
+                    <div className="mt-4 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] p-3.5 text-xs text-[#1E293B] space-y-1.5">
+                      <p className="font-bold text-[#0C1A38]">
+                        Missing variables: {emailStatus.missingKeys?.join(', ') || 'RESEND_API_KEY or SMTP_*'}
+                      </p>
+                      <p className="leading-relaxed">
+                        <strong>simplybiznest.com</strong> MX is hosted on <strong>Zoho Mail</strong>. Set{' '}
+                        <span className="font-mono">SMTP_HOST=smtp.zoho.com</span>,{' '}
+                        <span className="font-mono">SMTP_PORT=465</span>,{' '}
+                        <span className="font-mono">SMTP_SECURE=true</span>,{' '}
+                        <span className="font-mono">SMTP_USER=info@simplybiznest.com</span>, and your Zoho App Password in{' '}
+                        <span className="font-mono">SMTP_PASS</span> (or use <span className="font-mono">RESEND_API_KEY</span>) inside your hosting environment variables / Secrets.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white border border-[#E2E8F0] rounded-xl p-6">
+                  <h2 className="text-base font-bold text-[#0C1A38] pb-3 border-b border-[#E2E8F0]">
+                    Server Outbound Reachability Probes
+                  </h2>
+                  {emailProbes.length === 0 ? (
+                    <p className="mt-3 text-xs text-[#475569] leading-relaxed">
+                      Click <strong>Run Connectivity Check</strong> above to verify whether your
+                      server can open outbound connections to GoDaddy SMTP, Gmail SMTP, and Resend
+                      HTTPS API.
+                    </p>
+                  ) : (
+                    <ul className="mt-3 divide-y divide-[#E2E8F0] text-xs">
+                      {emailProbes.map((probe) => (
+                        <li
+                          key={`${probe.target}:${probe.port}`}
+                          className="py-2.5 flex items-center justify-between gap-3"
+                        >
+                          <div>
+                            <span className="font-mono font-bold text-[#0C1A38] block">
+                              {probe.target}:{probe.port}
+                            </span>
+                            <span className="text-[#475569]">{probe.detail}</span>
+                          </div>
+                          <span
+                            className={`font-mono font-bold px-2 py-0.5 rounded ${
+                              probe.reachable
+                                ? 'bg-[#1F65ED]/10 text-[#1F65ED]'
+                                : 'bg-[#0C1A38]/10 text-[#0C1A38]'
+                            }`}
+                          >
+                            {probe.reachable ? 'OPEN' : 'BLOCKED'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: CMS & BLOG */}
         {activeTab === 'cms' && (
           <div className="space-y-8">
             <div>

@@ -43,6 +43,7 @@ export interface EmailConfigSummary {
   from: string;
   hasUser: boolean;
   hasPass: boolean;
+  missingKeys?: string[];
 }
 
 export interface ConnectivityProbeItem {
@@ -90,17 +91,56 @@ function resolvePublicBaseUrl(appUrl?: string): string {
   return 'https://simplybiznest.com';
 }
 
-export function getEmailConfigSummary(): EmailConfigSummary {
+function resolveMailEnv() {
   const resendKey = stripWrappingQuotes(process.env.RESEND_API_KEY);
   const smtpUrl = stripWrappingQuotes(process.env.SMTP_URL);
-  const smtpHost = stripWrappingQuotes(process.env.SMTP_HOST);
-  const smtpPort = Number(stripWrappingQuotes(process.env.SMTP_PORT) || 587) || 587;
-  const smtpSecure = stripWrappingQuotes(process.env.SMTP_SECURE) === 'true' || smtpPort === 465;
   const smtpUser = stripWrappingQuotes(process.env.SMTP_USER);
   const smtpPass = stripWrappingQuotes(process.env.SMTP_PASS);
+  const rawHost = stripWrappingQuotes(process.env.SMTP_HOST);
+  const inferredZoho = !rawHost && smtpUser.toLowerCase().endsWith('@simplybiznest.com');
+  const smtpHost = rawHost || (inferredZoho ? 'smtp.zoho.com' : '');
+  const rawPort = Number(stripWrappingQuotes(process.env.SMTP_PORT) || 0);
+  const smtpPort = rawPort || (inferredZoho ? 465 : 587);
+  const smtpSecure =
+    stripWrappingQuotes(process.env.SMTP_SECURE) === 'true' ||
+    smtpPort === 465 ||
+    (inferredZoho && stripWrappingQuotes(process.env.SMTP_SECURE) !== 'false');
   const smtpFrom =
     stripWrappingQuotes(process.env.SMTP_FROM) ||
     (smtpUser ? `SimplyBizNest <${smtpUser}>` : 'SimplyBizNest <info@simplybiznest.com>');
+
+  const missingKeys: string[] = [];
+  if (!resendKey && !smtpUrl) {
+    if (!smtpHost) missingKeys.push('SMTP_HOST');
+    if (!smtpUser) missingKeys.push('SMTP_USER');
+    if (!smtpPass) missingKeys.push('SMTP_PASS');
+  }
+
+  return {
+    resendKey,
+    smtpUrl,
+    smtpHost,
+    smtpPort,
+    smtpSecure,
+    smtpUser,
+    smtpPass,
+    smtpFrom,
+    missingKeys,
+  };
+}
+
+export function getEmailConfigSummary(): EmailConfigSummary {
+  const {
+    resendKey,
+    smtpUrl,
+    smtpHost,
+    smtpPort,
+    smtpSecure,
+    smtpUser,
+    smtpPass,
+    smtpFrom,
+    missingKeys,
+  } = resolveMailEnv();
 
   if (resendKey) {
     return {
@@ -112,6 +152,7 @@ export function getEmailConfigSummary(): EmailConfigSummary {
       from: smtpFrom,
       hasUser: true,
       hasPass: true,
+      missingKeys: [],
     };
   }
 
@@ -125,6 +166,7 @@ export function getEmailConfigSummary(): EmailConfigSummary {
     from: smtpFrom,
     hasUser: Boolean(smtpUser || smtpUrl),
     hasPass: Boolean(smtpPass || smtpUrl),
+    missingKeys: hasSmtp ? [] : missingKeys,
   };
 }
 
@@ -172,6 +214,8 @@ function probeTcp(host: string, port: number, timeoutMs = 4000): Promise<Connect
 export async function diagnoseEmailConnectivity(): Promise<ConnectivityProbeItem[]> {
   const cfg = getEmailConfigSummary();
   const targets: Array<[string, number]> = [
+    ['smtp.zoho.com', 465],
+    ['smtp.zoho.com', 587],
     ['smtpout.secureserver.net', 465],
     ['smtp.gmail.com', 465],
     ['api.resend.com', 443],
@@ -440,16 +484,17 @@ async function dispatchEmailWithPdf(opts: {
   pdfBuffer: Buffer;
   successPreviewLabel: string;
 }): Promise<QuoteEmailResult> {
-  const resendKey = stripWrappingQuotes(process.env.RESEND_API_KEY);
-  const smtpUrl = stripWrappingQuotes(process.env.SMTP_URL);
-  const smtpHost = stripWrappingQuotes(process.env.SMTP_HOST);
-  const smtpPort = Number(stripWrappingQuotes(process.env.SMTP_PORT) || 587) || 587;
-  const smtpSecure = stripWrappingQuotes(process.env.SMTP_SECURE) === 'true' || smtpPort === 465;
-  const smtpUser = stripWrappingQuotes(process.env.SMTP_USER);
-  const smtpPass = stripWrappingQuotes(process.env.SMTP_PASS);
-  const smtpFrom =
-    stripWrappingQuotes(process.env.SMTP_FROM) ||
-    (smtpUser ? `SimplyBizNest <${smtpUser}>` : 'SimplyBizNest <info@simplybiznest.com>');
+  const {
+    resendKey,
+    smtpUrl,
+    smtpHost,
+    smtpPort,
+    smtpSecure,
+    smtpUser,
+    smtpPass,
+    smtpFrom,
+    missingKeys,
+  } = resolveMailEnv();
 
   // Option 1: HTTPS Email Delivery via Resend (with base64 PDF attachment)
   if (resendKey) {
@@ -495,14 +540,14 @@ async function dispatchEmailWithPdf(opts: {
 
   const hasSmtp = Boolean(smtpUrl || (smtpHost && smtpUser && smtpPass));
   if (!hasSmtp) {
+    const missingDesc = missingKeys.length > 0 ? ` (missing: ${missingKeys.join(', ')})` : '';
     return {
       delivered: false,
       mode: 'preview',
       trackingCode: opts.trackingCode,
       subject: opts.subject,
       attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-      message:
-        'Tracking ID saved. Configure RESEND_API_KEY or SMTP credentials in Secrets for live inbox delivery with the Company Profile PDF attached.',
+      message: `Tracking ID saved. Email delivery is in preview mode — add RESEND_API_KEY or SMTP credentials${missingDesc} to AI Studio Secrets or your server's environment variables / .env for live inbox delivery with ${COMPANY_PROFILE_PDF_FILENAME} attached.`,
     };
   }
 
@@ -558,13 +603,29 @@ async function dispatchEmailWithPdf(opts: {
     const isNetworkOrDnsFailure =
       /timeout|ETIMEDOUT|ENOTFOUND|ECONNREFUSED|EHOSTUNREACH/i.test(primaryMsg);
 
-    // Smart GoDaddy relay fallback if mail.simplybiznest.com is firewalled on ports 465/587
+    // Smart relay fallback if mail.simplybiznest.com is firewalled on ports 465/587
     if (
       !smtpUrl &&
       isNetworkOrDnsFailure &&
       (smtpHost.toLowerCase() === 'mail.simplybiznest.com' ||
         smtpHost.toLowerCase() === 'simplybiznest.com')
     ) {
+      let zohoMsg = '';
+      try {
+        const zohoInfo = await sendViaHost('smtp.zoho.com', 465, true);
+        return {
+          delivered: true,
+          mode: 'smtp',
+          trackingCode: opts.trackingCode,
+          subject: opts.subject,
+          messageId: zohoInfo.messageId,
+          attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
+          message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} attached sent to ${opts.toEmail} via Zoho Mail.`,
+        };
+      } catch (zohoErr) {
+        zohoMsg = zohoErr instanceof Error ? zohoErr.message : String(zohoErr);
+      }
+
       try {
         const relayInfo = await sendViaHost('smtpout.secureserver.net', 465, true);
         return {
@@ -579,7 +640,7 @@ async function dispatchEmailWithPdf(opts: {
       } catch (relayErr) {
         const relayMsg = relayErr instanceof Error ? relayErr.message : String(relayErr);
         throw new Error(
-          `Primary SMTP (${smtpHost}:${smtpPort}) failed: ${primaryMsg}. GoDaddy relay (smtpout.secureserver.net:465) returned: ${relayMsg}`
+          `Primary SMTP (${smtpHost}:${smtpPort}) failed: ${primaryMsg}. Zoho SMTP (smtp.zoho.com:465) returned: ${zohoMsg}. GoDaddy relay (smtpout.secureserver.net:465) returned: ${relayMsg}.`
         );
       }
     }

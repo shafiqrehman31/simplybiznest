@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { generateProposalBookletPdf } from './server/booklet.ts';
 import {
@@ -12,7 +13,12 @@ import {
   sendQuoteConfirmationEmail,
 } from './server/email.ts';
 
+const serverDir = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+const localEnvPath = path.resolve(serverDir, '.env');
+if (localEnvPath !== path.resolve(process.cwd(), '.env') && fs.existsSync(localEnvPath)) {
+  dotenv.config({ path: localEnvPath });
+}
 
 let cachedFirebaseApiKey = '';
 function getFirebaseApiKey(): string {
