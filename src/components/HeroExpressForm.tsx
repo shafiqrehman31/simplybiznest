@@ -209,6 +209,9 @@ export function HeroExpressForm({
             estimatedAed: activeOpt.estimatedAed,
             estimatedUsd,
             year2RenewalAed: activeOpt.year2RenewalAed,
+            zeroVisaPriceAed: config.zeroVisaPriceAed,
+            oneVisaPriceAed: config.oneVisaPriceAed,
+            mainlandPriceAed: config.mainlandPriceAed,
             appUrl: window.location.origin,
           }),
         });
@@ -335,8 +338,8 @@ export function HeroExpressForm({
                 <div>
                   <p className="font-semibold text-[#0C1A38]">
                     {confirmation.emailDelivered
-                      ? `Confirmation email sent to ${confirmation.email}`
-                      : `Email confirmation prepared for ${confirmation.email}`}
+                      ? `Confirmation email + Company Profile PDF sent to ${confirmation.email}`
+                      : `Email confirmation + Company Profile PDF prepared for ${confirmation.email}`}
                   </p>
                   <p className="mt-0.5">{confirmation.emailNotice}</p>
                 </div>
@@ -627,6 +630,12 @@ export function HeroExpressForm({
                   <span className="text-[#475569]">Estimated Year 1 Total</span>
                   <span className="font-mono font-bold text-[#0C1A38]">
                     AED {confirmation.aed.toLocaleString()} (${confirmation.usd.toLocaleString()} USD)
+                  </span>
+                </div>
+                <div className="px-4 py-2.5 flex justify-between gap-4">
+                  <span className="text-[#475569]">Email Attachment</span>
+                  <span className="font-mono font-semibold text-[#1F65ED]">
+                    SimplyBizNest-Company-Profile.pdf
                   </span>
                 </div>
               </div>

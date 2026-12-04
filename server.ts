@@ -1,14 +1,70 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
+import fs from 'fs';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { generateProposalBookletPdf } from './server/booklet.ts';
-import { sendQuoteConfirmationEmail } from './server/email.ts';
+import {
+  diagnoseEmailConnectivity,
+  getEmailConfigSummary,
+  sendCompanyProfileEmail,
+  sendQuoteConfirmationEmail,
+} from './server/email.ts';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = 3000;
+
+let cachedFirebaseApiKey = '';
+function getFirebaseApiKey(): string {
+  if (cachedFirebaseApiKey) return cachedFirebaseApiKey;
+  try {
+    const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as { apiKey?: string };
+    cachedFirebaseApiKey = parsed.apiKey || '';
+  } catch {
+    cachedFirebaseApiKey = '';
+  }
+  return cachedFirebaseApiKey;
+}
+
+async function verifyAdminBearerToken(req: Request): Promise<{ ok: boolean; email?: string; error?: string }> {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) {
+    return { ok: false, error: 'Missing Authorization Bearer token.' };
+  }
+  const apiKey = getFirebaseApiKey();
+  if (!apiKey) {
+    return { ok: false, error: 'Firebase client config missing.' };
+  }
+
+  try {
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: token }),
+      }
+    );
+    const data = (await res.json()) as {
+      users?: Array<{ email?: string; emailVerified?: boolean }>;
+      error?: { message?: string };
+    };
+    const user = data.users?.[0];
+    if (!res.ok || !user?.email || !user.emailVerified) {
+      return { ok: false, error: data.error?.message || 'Invalid or unverified admin token.' };
+    }
+    if (user.email.toLowerCase() !== 'shafiq.rehman31@gmail.com') {
+      return { ok: false, error: 'Signed-in account is not authorized as administrator.' };
+    }
+    return { ok: true, email: user.email };
+  } catch {
+    return { ok: false, error: 'Unable to verify admin session.' };
+  }
+}
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -32,9 +88,9 @@ async function startServer() {
   // 1. Downloadable 10-Page Proposal Booklet PDF (/booklet.pdf & /api/booklet.pdf)
   const handleBookletPdf = async (req: Request, res: Response) => {
     try {
-      const zeroVisa = Number(req.query.zeroVisa) || 6499;
-      const oneVisa = Number(req.query.oneVisa) || 11200;
-      const mainland = Number(req.query.mainland) || 11800;
+      const zeroVisa = Number(req.query.zeroVisa) || 5999;
+      const oneVisa = Number(req.query.oneVisa) || 10500;
+      const mainland = Number(req.query.mainland) || 10999;
 
       const pdfBuffer = await generateProposalBookletPdf({
         zeroVisaPriceAed: zeroVisa,
@@ -77,9 +133,9 @@ async function startServer() {
     const systemInstruction = `You are the official UAE WhatsApp Formation Chatbot for SimplyBizNest (simplybiznest.com), Dubai's VIP Express Desk.
 Tone: Executive, concise, authoritative, transparent, no buzzwords.
 Core Pricing Reference (Authority Govt Fee + SimplyBizNest Service Charge):
-- Zero-Visa Free Zone Package: AED 6,499 total (AED 4,999 Authority Fee + AED 1,500 Service Charge; Year 2 renewal AED 5,750)
-- 1-Visa Resident Free Zone Package: AED 11,200 total (AED 9,200 Authority, Establishment Card & Visa/EID + AED 2,000 Service Charge; Year 2 renewal AED 9,900)
-- Dubai Mainland DET LLC: AED 11,800 total (AED 9,500 DET Govt & TASHEEL Fee + AED 2,300 Service Charge; Year 2 renewal AED 10,400)
+- Zero-Visa Free Zone Package: AED 5,999 total (AED 4,499 Authority Fee + AED 1,500 Service Charge; Year 2 renewal AED 5,750)
+- 1-Visa Resident Free Zone Package: AED 10,500 total (AED 8,500 Authority, Establishment Card & Visa/EID + AED 2,000 Service Charge; Year 2 renewal AED 9,900)
+- Dubai Mainland DET LLC: AED 10,999 total (AED 8,699 DET Govt & TASHEEL Fee + AED 2,300 Service Charge; Year 2 renewal AED 10,400)
 - Banking partners covered: Wio Business (2-5 business days post-EID), Mashreq NeoBiz (5-10 days), RAKBANK (7-14 days). Always state honestly that final bank account approval rests with the regulated UAE bank—never promise a 100% guarantee.
 Contact Policy: ONLY mention WhatsApp advisory on the website or info@simplybiznest.com. NEVER invent or state any landline/phone number or physical street address.
 If the user mentions a business type, jurisdiction, or visa count, include a structured suggestedQuote object so they can lock it into the live tracker immediately.`;
@@ -280,6 +336,15 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
     const estimatedAed = Math.max(1000, Math.min(500000, Number(req.body?.estimatedAed ?? 0)));
     const estimatedUsd = Math.max(250, Math.min(200000, Number(req.body?.estimatedUsd ?? 0)));
     const year2RenewalAed = Number(req.body?.year2RenewalAed ?? 0) || undefined;
+    const zeroVisaPriceAed = Number(req.body?.zeroVisaPriceAed)
+      ? Math.max(1000, Math.min(500000, Number(req.body.zeroVisaPriceAed)))
+      : 5999;
+    const oneVisaPriceAed = Number(req.body?.oneVisaPriceAed)
+      ? Math.max(1000, Math.min(500000, Number(req.body.oneVisaPriceAed)))
+      : 10500;
+    const mainlandPriceAed = Number(req.body?.mainlandPriceAed)
+      ? Math.max(1000, Math.min(500000, Number(req.body.mainlandPriceAed)))
+      : 10999;
     const appUrl = typeof req.body?.appUrl === 'string' ? req.body.appUrl.trim() : undefined;
 
     if (!/^SBN-[A-Z0-9]{6,10}$/.test(trackingCode) || !fullName) {
@@ -304,6 +369,9 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
         estimatedAed,
         estimatedUsd,
         year2RenewalAed,
+        zeroVisaPriceAed,
+        oneVisaPriceAed,
+        mainlandPriceAed,
         appUrl,
       });
       res.json(result);
@@ -317,7 +385,121 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
     }
   });
 
-  // 5. Vite Dev Middleware vs. Production Static Serving
+  // 4b. Send Company Profile PDF directly by Email (/api/send-company-profile)
+  app.post('/api/send-company-profile', async (req: Request, res: Response) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().slice(0, 160) : '';
+    const zeroVisaPriceAed = Number(req.body?.zeroVisaPriceAed)
+      ? Math.max(1000, Math.min(500000, Number(req.body.zeroVisaPriceAed)))
+      : 5999;
+    const oneVisaPriceAed = Number(req.body?.oneVisaPriceAed)
+      ? Math.max(1000, Math.min(500000, Number(req.body.oneVisaPriceAed)))
+      : 10500;
+    const mainlandPriceAed = Number(req.body?.mainlandPriceAed)
+      ? Math.max(1000, Math.min(500000, Number(req.body.mainlandPriceAed)))
+      : 10999;
+    const appUrl = typeof req.body?.appUrl === 'string' ? req.body.appUrl.trim() : undefined;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      res.status(400).json({ error: 'Valid email address is required.' });
+      return;
+    }
+
+    try {
+      const result = await sendCompanyProfileEmail({
+        email,
+        zeroVisaPriceAed,
+        oneVisaPriceAed,
+        mainlandPriceAed,
+        appUrl,
+      });
+      res.json(result);
+    } catch (error) {
+      console.error('Company profile email delivery error:', error);
+      res.status(502).json({
+        delivered: false,
+        mode: 'error',
+        error: error instanceof Error ? error.message : 'Unable to send company profile email.',
+      });
+    }
+  });
+
+  // 5. Admin Email Status, Diagnostics & Test Sender Routes (Protected by Firebase Admin Token)
+  app.get('/api/admin/email-status', async (req: Request, res: Response) => {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(401).json({ error: authCheck.error });
+      return;
+    }
+    res.json(getEmailConfigSummary());
+  });
+
+  app.post('/api/admin/email-diagnose', async (req: Request, res: Response) => {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(401).json({ error: authCheck.error });
+      return;
+    }
+    try {
+      const probes = await diagnoseEmailConnectivity();
+      res.json({ config: getEmailConfigSummary(), probes });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Connectivity check failed.',
+      });
+    }
+  });
+
+  app.post('/api/admin/test-email', async (req: Request, res: Response) => {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(401).json({ error: authCheck.error });
+      return;
+    }
+
+    const toEmail = typeof req.body?.toEmail === 'string' ? req.body.toEmail.trim().slice(0, 160) : '';
+    const fullName =
+      typeof req.body?.fullName === 'string' && req.body.fullName.trim()
+        ? req.body.fullName.trim().slice(0, 120)
+        : 'Test Applicant';
+    const rawCode =
+      typeof req.body?.trackingCode === 'string'
+        ? req.body.trackingCode.trim().toUpperCase()
+        : 'SBN-TEST01';
+    const trackingCode = /^SBN-[A-Z0-9]{6,10}$/.test(rawCode) ? rawCode : 'SBN-TEST01';
+    const appUrl = typeof req.body?.appUrl === 'string' ? req.body.appUrl.trim() : undefined;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(toEmail)) {
+      res.status(400).json({ error: 'Enter a valid recipient email address.' });
+      return;
+    }
+
+    try {
+      const result = await sendQuoteConfirmationEmail({
+        trackingCode,
+        fullName,
+        email: toEmail,
+        phone: '+971 50 000 0000',
+        setupLabel: 'Freezone (1-Visa Resident) — Admin Test',
+        jurisdiction: 'Free Zone',
+        activity: 'Management & Strategy Consultancy',
+        visaCount: 1,
+        estimatedAed: 10500,
+        estimatedUsd: 2859,
+        year2RenewalAed: 9900,
+        appUrl,
+      });
+      res.json(result);
+    } catch (error) {
+      console.error('Admin test email error:', error);
+      res.status(502).json({
+        delivered: false,
+        mode: 'error',
+        error: error instanceof Error ? error.message : 'Test email delivery failed.',
+      });
+    }
+  });
+
+  // 6. Vite Dev Middleware vs. Production Static Serving
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },

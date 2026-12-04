@@ -256,7 +256,7 @@ export function getSyncedFaqs(
     },
     {
       q: 'Do I need to fly to Dubai if I choose the 0-Visa or 1-Visa setup?',
-      a: `For 0-Visa company formation (AED ${zeroTotal.toLocaleString()}), everything—from trade name reservation to e-license issuance—is completed 100% remotely. If you select the 1-Visa Resident package (AED ${oneTotal.toLocaleString()}), you only visit Dubai for 3 to 5 working days once your entry permit is ready to complete your medical test and Emirates ID biometrics.`,
+      a: `For 0-Visa company formation (AED ${zeroTotal.toLocaleString()}), everything—from trade name reservation to e-license issuance—is completed 100% remotely. If you select the 1-Visa Resident package (AED ${oneTotal.toLocaleString()}), estimated entry permit / e-visa processing takes 3 to 5 working days; once issued, you visit Dubai to complete your medical fitness test and Emirates ID biometrics, after which final Emirates ID issuance takes additional authority processing time.`,
     },
   ];
 }

@@ -51,6 +51,7 @@ export function CostCalculatorCard({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [createdCode, setCreatedCode] = useState<string | null>(null);
+  const [emailNotice, setEmailNotice] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -88,6 +89,7 @@ export function CostCalculatorCard({
   const handleSubmitLead = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setEmailNotice('');
 
     const cleanName = fullName.trim();
     const cleanPhone = whatsapp.trim().replace(/[^0-9+\-\s]/g, '');
@@ -117,24 +119,46 @@ export function CostCalculatorCard({
         source: 'calculator',
       });
       if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
-        fetch('/api/send-quote-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            trackingCode: code,
-            fullName: cleanName,
-            email: cleanEmail,
-            phone: `${countryCode} ${cleanPhone}`,
-            setupLabel: `${jurisdiction} (${visaCount} ${visaCount === 1 ? 'Visa' : 'Visas'})`,
-            jurisdiction,
-            activity,
-            visaCount,
-            estimatedAed: breakdown.totalAed,
-            estimatedUsd: breakdown.totalUsd,
-            year2RenewalAed: breakdown.year2RenewalAed,
-            appUrl: window.location.origin,
-          }),
-        }).catch(() => {});
+        try {
+          const emailRes = await fetch('/api/send-quote-email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              trackingCode: code,
+              fullName: cleanName,
+              email: cleanEmail,
+              phone: `${countryCode} ${cleanPhone}`,
+              setupLabel: `${jurisdiction} (${visaCount} ${visaCount === 1 ? 'Visa' : 'Visas'})`,
+              jurisdiction,
+              activity,
+              visaCount,
+              estimatedAed: breakdown.totalAed,
+              estimatedUsd: breakdown.totalUsd,
+              year2RenewalAed: breakdown.year2RenewalAed,
+              zeroVisaPriceAed: config.zeroVisaPriceAed,
+              oneVisaPriceAed: config.oneVisaPriceAed,
+              mainlandPriceAed: config.mainlandPriceAed,
+              appUrl: window.location.origin,
+            }),
+          });
+          const emailData = (await emailRes.json().catch(() => ({}))) as {
+            message?: string;
+            error?: string;
+          };
+          if (emailRes.ok) {
+            setEmailNotice(
+              emailData.message ||
+                `Confirmation email with SimplyBizNest Company Profile PDF sent to ${cleanEmail}.`,
+            );
+          } else {
+            setEmailNotice(
+              emailData.error ||
+                `Tracking ID saved. Email delivery could not complete right now.`,
+            );
+          }
+        } catch {
+          setEmailNotice(`Tracking ID saved. Email delivery could not complete right now.`);
+        }
       }
       setCreatedCode(code);
       setShowLeadModal(false);
@@ -413,6 +437,9 @@ export function CostCalculatorCard({
             <p className="font-mono text-lg font-bold text-[#0C1A38] mt-1 tabular-nums">
               {createdCode}
             </p>
+            {emailNotice && (
+              <p className="text-xs text-[#475569] mt-1.5 leading-relaxed">{emailNotice}</p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               {onTrackCode && (
                 <button
@@ -435,7 +462,10 @@ export function CostCalculatorCard({
               </a>
               <button
                 type="button"
-                onClick={() => setCreatedCode(null)}
+                onClick={() => {
+                  setCreatedCode(null);
+                  setEmailNotice('');
+                }}
                 className="px-3 py-1.5 rounded-md border border-[#E2E8F0] bg-white text-xs font-medium text-[#475569] hover:text-[#0C1A38]"
               >
                 New Estimate
@@ -554,7 +584,7 @@ export function CostCalculatorCard({
 
               <div>
                 <label className="block text-xs font-bold text-[#0C1A38] mb-1">
-                  Work Email (Optional)
+                  Work Email (For Quote &amp; Company Profile PDF)
                 </label>
                 <input
                   type="email"

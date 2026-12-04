@@ -54,6 +54,7 @@ export function HomeView({
   const [pdfDownloading, setPdfDownloading] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [pdfSuccess, setPdfSuccess] = useState(false);
+  const [pdfEmailNotice, setPdfEmailNotice] = useState<string | null>(null);
 
   const activeTrackerCode = trackerCode || externalTrackerCode || null;
 
@@ -103,9 +104,33 @@ export function HomeView({
 
     setPdfError(null);
     setPdfSuccess(false);
+    setPdfEmailNotice(null);
     setPdfDownloading(true);
     try {
-      await downloadBookletPdf(pdfHref);
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean);
+      const [, emailResult] = await Promise.all([
+        downloadBookletPdf(pdfHref),
+        isEmail
+          ? fetch('/api/send-company-profile', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                email: clean,
+                zeroVisaPriceAed: config.zeroVisaPriceAed,
+                oneVisaPriceAed: config.oneVisaPriceAed,
+                mainlandPriceAed: config.mainlandPriceAed,
+                appUrl: window.location.origin,
+              }),
+            })
+              .then((r) => r.json() as Promise<{ message?: string; error?: string }>)
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (isEmail && emailResult?.message) {
+        setPdfEmailNotice(emailResult.message);
+      } else if (isEmail && emailResult?.error) {
+        setPdfEmailNotice(`PDF downloaded; email notification skipped (${emailResult.error}).`);
+      }
       setPdfSuccess(true);
     } catch (err) {
       setPdfError(err instanceof Error ? err.message : 'Unable to download PDF guide.');
@@ -789,6 +814,7 @@ export function HomeView({
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                       <span>
                         <strong>Download started:</strong> Your 2026 UAE Business Setup Guide (10-Page PDF) is ready.
+                        {pdfEmailNotice ? ` ${pdfEmailNotice}` : ''}
                       </span>
                     </div>
                     <a
