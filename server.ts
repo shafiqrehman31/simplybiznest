@@ -14,8 +14,6 @@ import {
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
-const port = process.env.PORT || 3000;
-
 let cachedFirebaseApiKey = '';
 function getFirebaseApiKey(): string {
   if (cachedFirebaseApiKey) return cachedFirebaseApiKey;
@@ -514,14 +512,27 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const rawPort = process.env.PORT?.trim();
+  const port: number | string = rawPort
+    ? /^\d+$/.test(rawPort)
+      ? Number(rawPort)
+      : rawPort
+    : 3000;
+
+  const onListen = () => {
     const emailMode = process.env.RESEND_API_KEY?.trim()
       ? 'Resend HTTPS API'
       : process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim()
         ? `SMTP (${process.env.SMTP_HOST.trim()}:${process.env.SMTP_PORT || 587})`
         : 'Preview only (RESEND_API_KEY / SMTP_* not set)';
-    console.log(`simplybiznest.com server running on http://0.0.0.0:${PORT} | Email: ${emailMode}`);
-  });
+    console.log(`simplybiznest.com server running on port ${port} | Email: ${emailMode}`);
+  };
+
+  if (typeof port === 'number') {
+    app.listen(port, '0.0.0.0', onListen);
+  } else {
+    app.listen(port, onListen);
+  }
 }
 
 startServer();
