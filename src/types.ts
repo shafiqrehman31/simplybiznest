@@ -125,6 +125,7 @@ export interface ReportExportLog {
 export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
+  requestDetailsForm?: boolean;
   suggestedQuote?: {
     jurisdiction: Jurisdiction;
     activity: string;

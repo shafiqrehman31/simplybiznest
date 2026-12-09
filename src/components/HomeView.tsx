@@ -97,7 +97,7 @@ export function HomeView({
       (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || /^[+0-9\-\s()]{6,25}$/.test(clean));
 
     if (!looksValid) {
-      setPdfError('Please enter a valid email address or WhatsApp number (e.g. +971 58 585 0199).');
+      setPdfError('Please enter a valid email address or WhatsApp number (e.g. +971 52 732 9994).');
       setPdfSuccess(false);
       return;
     }

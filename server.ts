@@ -123,29 +123,113 @@ async function startServer() {
 
   // 2. Server-Side WhatsApp Formation Chatbot (/api/chat)
   app.post('/api/chat', async (req: Request, res: Response) => {
-    const ai = getGeminiClient();
-    if (!ai) {
-      res.status(503).json({
-        error: 'Chatbot backend is not configured yet. Please continue directly on WhatsApp with our formation desk.',
-      });
-      return;
-    }
-
     const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 1500) : '';
     if (!message) {
       res.status(400).json({ error: 'Message is required.' });
       return;
     }
 
-    const systemInstruction = `You are the official UAE WhatsApp Formation Chatbot for SimplyBizNest (simplybiznest.com), Dubai's VIP Express Desk.
-Tone: Executive, concise, authoritative, transparent, no buzzwords.
-Core Pricing Reference (Authority Govt Fee + SimplyBizNest Service Charge):
-- Zero-Visa Free Zone Package: AED 5,999 total (AED 4,499 Authority Fee + AED 1,500 Service Charge; Year 2 renewal AED 5,750)
-- 1-Visa Resident Free Zone Package: AED 10,500 total (AED 8,500 Authority, Establishment Card & Visa/EID + AED 2,000 Service Charge; Year 2 renewal AED 9,900)
-- Dubai Mainland DET LLC: AED 10,999 total (AED 8,699 DET Govt & TASHEEL Fee + AED 2,300 Service Charge; Year 2 renewal AED 10,400)
-- Banking partners covered: Wio Business (2-5 business days post-EID), Mashreq NeoBiz (5-10 days), RAKBANK (7-14 days). Always state honestly that final bank account approval rests with the regulated UAE bank—never promise a 100% guarantee.
-Contact Policy: ONLY mention WhatsApp advisory on the website or info@simplybiznest.com. NEVER invent or state any landline/phone number or physical street address.
-If the user mentions a business type, jurisdiction, or visa count, include a structured suggestedQuote object so they can lock it into the live tracker immediately.`;
+    const whatsappDisplay = '+971 52 732 9994';
+    const inferredJurisdiction = /\bmainland\b|\bdet\b|\bded\b|\bllc\b/i.test(message)
+      ? 'Mainland'
+      : 'Free Zone';
+    const visaMatch = message.match(/\b(\d{1,2})\s*visas?\b/i);
+    const inferredVisas = visaMatch
+      ? Math.max(0, Math.min(10, Number(visaMatch[1]) || 1))
+      : /\bzero[\s-]?visa\b|\bno\s*visa\b|\b0\s*visa\b/i.test(message)
+        ? 0
+        : 1;
+    const inferredActivity = /\be[\s-]?commerce\b|\bretail\b|\bshop\b/i.test(message)
+      ? 'E-Commerce & Digital Retail'
+      : /\bsaas\b|\bsoftware\b|\bit\b|\btech\b|\bapp\b/i.test(message)
+        ? 'Software Engineering & SaaS'
+        : /\bmarketing\b|\bmedia\b|\bdesign\b/i.test(message)
+          ? 'Marketing, Media & Design Studio'
+          : /\btrading\b|\bimport\b|\bexport\b/i.test(message)
+            ? 'General Trading & Import/Export'
+            : /\bholding\b|\bspv\b|\binvest/i.test(message)
+              ? 'Holding & Investment SPV'
+              : /\bfintech\b|\bweb3\b|\bcrypto\b/i.test(message)
+                ? 'Fintech & Web3 Advisory'
+                : 'Management & Strategy Consultancy';
+
+    const priceIntakeReply = [
+      'We prepare tailored UAE company formation quotes based on your exact license, visa, and office structure.',
+      '',
+      'To send your personalized setup breakdown, please share these details:',
+      '1. Full Name',
+      '2. Email Address',
+      '3. Phone / WhatsApp Number',
+      '4. Number of Visas Required',
+      '5. Your Business Type / Activity',
+      '6. Office Preference (Free Zone or Mainland)',
+      '',
+      `Use the quick form below or message our advisory desk directly on WhatsApp at ${whatsappDisplay}.`,
+    ].join('\n');
+
+    const isPricingQuery =
+      /\b(price|prices|pricing|cost|costs|fee|fees|quote|quotation|how much|package|packages|aed|usd|budget|rate|rates|charge|charges|renewal|cheap|cheapest|expensive)\b/i.test(
+        message
+      );
+
+    if (isPricingQuery) {
+      res.json({
+        reply: priceIntakeReply,
+        requestDetailsForm: true,
+        suggestedQuote: {
+          jurisdiction: inferredJurisdiction,
+          activity: inferredActivity,
+          visaCount: inferredVisas,
+        },
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.json({
+        reply: [
+          'Thank you for reaching out to SimplyBizNest UAE Corporate Advisory.',
+          '',
+          'Share a few quick details below so our specialist can prepare your setup plan:',
+          '1. Full Name & Email Address',
+          '2. Phone / WhatsApp Number',
+          '3. Number of Visas Required',
+          '4. Business Type / Activity',
+          '5. Free Zone or Mainland Office Preference',
+          '',
+          `You can also chat live with our senior team on WhatsApp at ${whatsappDisplay}.`,
+        ].join('\n'),
+        requestDetailsForm: true,
+        suggestedQuote: {
+          jurisdiction: inferredJurisdiction,
+          activity: inferredActivity,
+          visaCount: inferredVisas,
+        },
+      });
+      return;
+    }
+
+    const systemInstruction = `You are the official UAE Corporate Formation Assistant for SimplyBizNest (simplybiznest.com).
+Tone: Warm, executive, clear, concise, and well-structured using short paragraphs and numbered points when helpful (no raw markdown asterisks or tables).
+STRICT NO-PRICING RULE:
+- NEVER state, estimate, or reveal any prices, AED/USD figures, government fees, service fees, or renewal costs in your replies.
+- Whenever a user asks about pricing, costs, fees, quotes, packages, or how much setup costs, politely ask them to share these 6 details so an advisor can prepare a tailored proposal:
+  1. Full Name
+  2. Email Address
+  3. Phone / WhatsApp Number
+  4. Number of Visas Required
+  5. Business Type / Activity
+  6. Preferred Office Jurisdiction (Free Zone or Mainland)
+  And set requestDetailsForm=true.
+Advisory Coverage:
+- Explain UAE Free Zone vs. Dubai Mainland DET differences clearly (ownership, UAE onshore trading, office/flexi-desk requirements, visa eligibility).
+- Banking KYC guidance: Wio Business, Mashreq NeoBiz, RAKBANK. Always state honestly that final corporate bank account approval rests with the regulated UAE bank.
+Official Contact Policy:
+- Direct WhatsApp desk: ${whatsappDisplay}
+- Email desk: info@simply-biz.com
+- NEVER invent any other phone number or street address.
+When the user mentions setting up a company, business activity, visas, or Free Zone/Mainland, set requestDetailsForm=true and include suggestedQuote.`;
 
     const rawHistory: unknown[] = Array.isArray(req.body?.history) ? req.body.history.slice(-8) : [];
     const conversationLines = rawHistory
@@ -153,7 +237,10 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
         (m): m is { role: string; text: string } =>
           typeof m === 'object' && m !== null && 'role' in m && 'text' in m
       )
-      .map((m: { role: string; text: string }) => `${m.role === 'user' ? 'Client' : 'Advisor'}: ${String(m.text).slice(0, 800)}`);
+      .map(
+        (m: { role: string; text: string }) =>
+          `${m.role === 'user' ? 'Client' : 'Advisor'}: ${String(m.text).slice(0, 800)}`
+      );
     conversationLines.push(`Client: ${message}`);
 
     try {
@@ -168,11 +255,17 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
             properties: {
               reply: {
                 type: Type.STRING,
-                description: 'Clear, helpful response answering the UAE formation or banking question.',
+                description:
+                  'Well-structured, helpful response answering the UAE formation or banking question without any prices or AED/USD numbers.',
+              },
+              requestDetailsForm: {
+                type: Type.BOOLEAN,
+                description:
+                  'True when asking the user for their 6 setup details (name, email, phone, visas, business type, Free Zone/Mainland) or when they inquire about setup/quotes.',
               },
               includeSuggestedQuote: {
                 type: Type.BOOLEAN,
-                description: 'True when the user is asking about setting up a company, pricing, or a quote.',
+                description: 'True when the user is asking about setting up a company or a quote.',
               },
               jurisdiction: {
                 type: Type.STRING,
@@ -196,26 +289,44 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
       const raw = (response.text ?? '{}').trim();
       const parsed = JSON.parse(raw) as {
         reply?: string;
+        requestDetailsForm?: boolean;
         includeSuggestedQuote?: boolean;
         jurisdiction?: string;
         activity?: string;
         visaCount?: number;
       };
 
+      const rawReply = (parsed.reply || '').trim();
+      const leakedPrice = /\b(?:AED|USD|\$)\s*\d|\d[\d,]*\s*(?:AED|USD)\b/i.test(rawReply);
+      const finalReply = !rawReply || leakedPrice ? priceIntakeReply : rawReply;
+      const shouldShowForm = Boolean(
+        leakedPrice || parsed.requestDetailsForm || parsed.includeSuggestedQuote
+      );
+
       res.json({
-        reply: parsed.reply || 'I can help you structure your UAE Free Zone or Mainland company.',
-        suggestedQuote: parsed.includeSuggestedQuote
+        reply: finalReply,
+        requestDetailsForm: shouldShowForm,
+        suggestedQuote: shouldShowForm
           ? {
-              jurisdiction: parsed.jurisdiction === 'Mainland' ? 'Mainland' : 'Free Zone',
-              activity: parsed.activity || 'Management & Strategy Consultancy',
-              visaCount: Math.max(0, Math.min(10, Number(parsed.visaCount ?? 1) || 0)),
+              jurisdiction: parsed.jurisdiction === 'Mainland' ? 'Mainland' : inferredJurisdiction,
+              activity: parsed.activity || inferredActivity,
+              visaCount: Math.max(
+                0,
+                Math.min(10, Number(parsed.visaCount ?? inferredVisas) || 0)
+              ),
             }
           : undefined,
       });
     } catch (error) {
       console.error('Gemini API error:', error);
-      res.status(502).json({
-        error: error instanceof Error ? error.message : 'Unable to reach Gemini formation advisor.',
+      res.json({
+        reply: priceIntakeReply,
+        requestDetailsForm: true,
+        suggestedQuote: {
+          jurisdiction: inferredJurisdiction,
+          activity: inferredActivity,
+          visaCount: inferredVisas,
+        },
       });
     }
   });
@@ -543,11 +654,10 @@ If the user mentions a business type, jurisdiction, or visa count, include a str
     : 3000;
 
   const onListen = () => {
-    const emailMode = process.env.RESEND_API_KEY?.trim()
-      ? 'Resend HTTPS API'
-      : process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim()
-        ? `SMTP (${process.env.SMTP_HOST.trim()}:${process.env.SMTP_PORT || 587})`
-        : 'Preview only (RESEND_API_KEY / SMTP_* not set)';
+    const emailSummary = getEmailConfigSummary();
+    const emailMode = emailSummary.configured
+      ? `${emailSummary.mode.toUpperCase()} (${emailSummary.host}:${emailSummary.port} · from ${emailSummary.from})`
+      : 'Preview only (configure simply-biz.com relay, Resend, or SMTP)';
     console.log(`simplybiznest.com server running on port ${port} | Email: ${emailMode}`);
   };
 

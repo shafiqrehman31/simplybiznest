@@ -4,14 +4,24 @@ const ENV_WHATSAPP = (
   (import.meta.env?.VITE_WHATSAPP_NUMBER as string | undefined) || ''
 ).replace(/[^0-9]/g, '');
 
-export const DEFAULT_WHATSAPP_NUMBER = ENV_WHATSAPP || '971585850199';
+export const DEFAULT_WHATSAPP_NUMBER = ENV_WHATSAPP || '971527329994';
+
+const LEGACY_WHATSAPP_NUMBERS = new Set(['971500000000', '971585850199']);
 
 export function resolveWhatsAppNumber(configuredNumber?: string): string {
   const cleaned = (configuredNumber || '').replace(/[^0-9]/g, '');
-  if (!cleaned || cleaned === '971500000000') {
+  if (!cleaned || LEGACY_WHATSAPP_NUMBERS.has(cleaned)) {
     return DEFAULT_WHATSAPP_NUMBER;
   }
   return cleaned;
+}
+
+export function formatWhatsAppDisplay(configuredNumber?: string): string {
+  const digits = resolveWhatsAppNumber(configuredNumber);
+  if (digits.startsWith('971') && digits.length === 12) {
+    return `+971 ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8)}`;
+  }
+  return `+${digits}`;
 }
 
 export interface WhatsAppMessageContext {

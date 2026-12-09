@@ -1062,11 +1062,11 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
               <div>
                 <h1 className="text-2xl font-bold text-[#0C1A38]">Email Delivery &amp; Test Sender</h1>
                 <p className="text-sm text-[#475569]">
-                  Verify outgoing email configuration and send a test quote receipt from{' '}
+                  Verify outgoing email configuration and send a test welcome email from{' '}
                   <span className="font-mono font-bold text-[#0C1A38]">
-                    {emailStatus?.from || 'info@simplybiznest.com'}
+                    {emailStatus?.from || 'info@simply-biz.com'}
                   </span>{' '}
-                  to any email address.
+                  (https://simply-biz.com) to any email address.
                 </p>
               </div>
               <button
@@ -1084,7 +1084,7 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
               {/* Left: Test Email Form */}
               <div className="lg:col-span-6 bg-white border border-[#E2E8F0] rounded-xl p-6">
                 <h2 className="text-base font-bold text-[#0C1A38] pb-3 border-b border-[#E2E8F0]">
-                  Send Test Email from info@simplybiznest.com
+                  Send Test Welcome Email from simply-biz.com
                 </h2>
 
                 <form onSubmit={handleSendTestEmail} className="mt-4 space-y-4">
@@ -1095,7 +1095,7 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
                     <input
                       type="text"
                       readOnly
-                      value={emailStatus?.from || 'SimplyBizNest <info@simplybiznest.com>'}
+                      value={emailStatus?.from || 'SimplyBiz <info@simply-biz.com>'}
                       className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] font-mono text-xs text-[#475569]"
                     />
                   </div>
@@ -1222,15 +1222,18 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
                   {emailStatus && !emailStatus.configured && (
                     <div className="mt-4 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] p-3.5 text-xs text-[#1E293B] space-y-1.5">
                       <p className="font-bold text-[#0C1A38]">
-                        Missing variables: {emailStatus.missingKeys?.join(', ') || 'RESEND_API_KEY or SMTP_*'}
+                        Missing variables: {emailStatus.missingKeys?.join(', ') || 'MAIL_RELAY_URL, RESEND_API_KEY, or SMTP_*'}
                       </p>
                       <p className="leading-relaxed">
-                        <strong>simplybiznest.com</strong> MX is hosted on <strong>Zoho Mail</strong>. Set{' '}
-                        <span className="font-mono">SMTP_HOST=smtp.zoho.com</span>,{' '}
+                        Welcome emails from <strong>simplybiznest.com</strong> are disabled and now route through{' '}
+                        <strong>https://simply-biz.com</strong>. Set{' '}
+                        <span className="font-mono">MAIL_RELAY_URL=https://simply-biz.com/...</span>,{' '}
+                        <span className="font-mono">RESEND_API_KEY</span> (with simply-biz.com verified), or{' '}
+                        <span className="font-mono">SMTP_HOST=mail.simply-biz.com</span>,{' '}
                         <span className="font-mono">SMTP_PORT=465</span>,{' '}
                         <span className="font-mono">SMTP_SECURE=true</span>,{' '}
-                        <span className="font-mono">SMTP_USER=info@simplybiznest.com</span>, and your Zoho App Password in{' '}
-                        <span className="font-mono">SMTP_PASS</span> (or use <span className="font-mono">RESEND_API_KEY</span>) inside your hosting environment variables / Secrets.
+                        <span className="font-mono">SMTP_USER=info@simply-biz.com</span>, and{' '}
+                        <span className="font-mono">SMTP_PASS</span> in Secrets / <span className="font-mono">.env</span>.
                       </p>
                     </div>
                   )}

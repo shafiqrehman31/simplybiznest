@@ -6,6 +6,10 @@ import { generateProposalBookletPdf } from './booklet.ts';
 
 export const COMPANY_PROFILE_PDF_FILENAME = 'SimplyBizNest-Company-Profile.pdf';
 
+export const SIMPLYBIZ_ORIGIN = 'https://simply-biz.com';
+export const SIMPLYBIZ_DEFAULT_EMAIL = 'info@simply-biz.com';
+export const SIMPLYBIZ_DEFAULT_FROM = 'SimplyBiz <info@simply-biz.com>';
+
 export interface QuoteEmailPayload {
   trackingCode: string;
   fullName: string;
@@ -26,7 +30,7 @@ export interface QuoteEmailPayload {
 
 export interface QuoteEmailResult {
   delivered: boolean;
-  mode: 'smtp' | 'resend' | 'preview';
+  mode: 'relay' | 'smtp' | 'resend' | 'preview';
   trackingCode: string;
   subject: string;
   messageId?: string;
@@ -36,14 +40,16 @@ export interface QuoteEmailResult {
 
 export interface EmailConfigSummary {
   configured: boolean;
-  mode: 'resend' | 'smtp' | 'preview';
+  mode: 'relay' | 'resend' | 'smtp' | 'preview';
   host: string;
   port: number;
   secure: boolean;
   from: string;
+  replyTo: string;
   hasUser: boolean;
   hasPass: boolean;
   missingKeys?: string[];
+  legacySenderDisabled?: boolean;
 }
 
 export interface ConnectivityProbeItem {
@@ -91,16 +97,53 @@ function resolvePublicBaseUrl(appUrl?: string): string {
   return 'https://simplybiznest.com';
 }
 
+function isDisabledSimplyBizNestValue(raw: string): boolean {
+  const lower = raw.toLowerCase();
+  return lower.includes('simplybiznest.com');
+}
+
+function extractEmailAddress(raw: string): string {
+  const match = raw.match(/<([^>\s]+@[^>\s]+)>/);
+  if (match?.[1]) return match[1].trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw.trim())) return raw.trim();
+  return SIMPLYBIZ_DEFAULT_EMAIL;
+}
+
+function parseRelayUrl(raw: string): URL | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed;
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return null;
+}
+
 function resolveMailEnv() {
+  const rawRelayUrl = stripWrappingQuotes(process.env.MAIL_RELAY_URL);
+  const mailRelayUrlObj = parseRelayUrl(rawRelayUrl);
+  const mailRelayUrl = mailRelayUrlObj ? mailRelayUrlObj.toString() : '';
+  const mailRelaySecret = stripWrappingQuotes(process.env.MAIL_RELAY_SECRET);
+
   const resendKey = stripWrappingQuotes(process.env.RESEND_API_KEY);
   const smtpUrl = stripWrappingQuotes(process.env.SMTP_URL);
-  const smtpUser = stripWrappingQuotes(process.env.SMTP_USER);
-  const smtpPass = stripWrappingQuotes(process.env.SMTP_PASS);
+  const rawUser = stripWrappingQuotes(process.env.SMTP_USER);
   const rawHost = stripWrappingQuotes(process.env.SMTP_HOST);
-  const inferredZoho = !rawHost && smtpUser.toLowerCase().endsWith('@simplybiznest.com');
-  const smtpHost = rawHost || (inferredZoho ? 'smtp.zoho.com' : '');
+  const smtpPass = stripWrappingQuotes(process.env.SMTP_PASS);
+
+  // Welcome emails from simplybiznest.com are disabled; ignore legacy simplybiznest.com SMTP settings
+  const legacySenderDisabled =
+    isDisabledSimplyBizNestValue(rawUser) || isDisabledSimplyBizNestValue(rawHost);
+  const smtpUser = legacySenderDisabled ? '' : rawUser;
+  const cleanRawHost = legacySenderDisabled ? '' : rawHost;
+
+  const inferredSimplyBiz = !cleanRawHost && smtpUser.toLowerCase().endsWith('@simply-biz.com');
+  const smtpHost = cleanRawHost || (inferredSimplyBiz ? 'mail.simply-biz.com' : '');
   const rawPort = Number(stripWrappingQuotes(process.env.SMTP_PORT) || 0);
-  const smtpPort = rawPort || (inferredZoho ? 465 : 587);
+  const smtpPort = rawPort || (inferredSimplyBiz ? 465 : 587);
   const rawSecure = stripWrappingQuotes(process.env.SMTP_SECURE).toLowerCase();
   const smtpSecure =
     smtpPort === 465
@@ -108,32 +151,50 @@ function resolveMailEnv() {
       : smtpPort === 587
         ? false
         : rawSecure === 'true';
+
+  const rawFrom = stripWrappingQuotes(process.env.SMTP_FROM);
   const smtpFrom =
-    stripWrappingQuotes(process.env.SMTP_FROM) ||
-    (smtpUser ? `SimplyBizNest <${smtpUser}>` : 'SimplyBizNest <info@simplybiznest.com>');
+    rawFrom && !isDisabledSimplyBizNestValue(rawFrom)
+      ? rawFrom
+      : smtpUser
+        ? `SimplyBiz <${smtpUser}>`
+        : SIMPLYBIZ_DEFAULT_FROM;
+
+  const rawReplyTo = stripWrappingQuotes(process.env.EMAIL_REPLY_TO);
+  const replyTo =
+    rawReplyTo && !isDisabledSimplyBizNestValue(rawReplyTo)
+      ? rawReplyTo
+      : extractEmailAddress(smtpFrom);
 
   const missingKeys: string[] = [];
-  if (!resendKey && !smtpUrl) {
+  if (!mailRelayUrl && !resendKey && !smtpUrl) {
     if (!smtpHost) missingKeys.push('SMTP_HOST');
     if (!smtpUser) missingKeys.push('SMTP_USER');
     if (!smtpPass) missingKeys.push('SMTP_PASS');
   }
 
   return {
+    mailRelayUrl,
+    mailRelayUrlObj,
+    mailRelaySecret,
     resendKey,
     smtpUrl,
     smtpHost,
     smtpPort,
     smtpSecure,
     smtpUser,
-    smtpPass,
+    smtpPass: legacySenderDisabled ? '' : smtpPass,
     smtpFrom,
+    replyTo,
     missingKeys,
+    legacySenderDisabled,
   };
 }
 
 export function getEmailConfigSummary(): EmailConfigSummary {
   const {
+    mailRelayUrl,
+    mailRelayUrlObj,
     resendKey,
     smtpUrl,
     smtpHost,
@@ -142,8 +203,26 @@ export function getEmailConfigSummary(): EmailConfigSummary {
     smtpUser,
     smtpPass,
     smtpFrom,
+    replyTo,
     missingKeys,
+    legacySenderDisabled,
   } = resolveMailEnv();
+
+  if (mailRelayUrl && mailRelayUrlObj) {
+    return {
+      configured: true,
+      mode: 'relay',
+      host: mailRelayUrlObj.hostname,
+      port: Number(mailRelayUrlObj.port) || (mailRelayUrlObj.protocol === 'https:' ? 443 : 80),
+      secure: mailRelayUrlObj.protocol === 'https:',
+      from: smtpFrom,
+      replyTo,
+      hasUser: true,
+      hasPass: true,
+      missingKeys: [],
+      legacySenderDisabled,
+    };
+  }
 
   if (resendKey) {
     return {
@@ -153,9 +232,11 @@ export function getEmailConfigSummary(): EmailConfigSummary {
       port: 443,
       secure: true,
       from: smtpFrom,
+      replyTo,
       hasUser: true,
       hasPass: true,
       missingKeys: [],
+      legacySenderDisabled,
     };
   }
 
@@ -167,9 +248,11 @@ export function getEmailConfigSummary(): EmailConfigSummary {
     port: smtpPort,
     secure: smtpSecure,
     from: smtpFrom,
+    replyTo,
     hasUser: Boolean(smtpUser || smtpUrl),
     hasPass: Boolean(smtpPass || smtpUrl),
     missingKeys: hasSmtp ? [] : missingKeys,
+    legacySenderDisabled,
   };
 }
 
@@ -217,23 +300,22 @@ function probeTcp(host: string, port: number, timeoutMs = 4000): Promise<Connect
 export async function diagnoseEmailConnectivity(): Promise<ConnectivityProbeItem[]> {
   const cfg = getEmailConfigSummary();
   const targets: Array<[string, number]> = [
-    ['smtp.zoho.com', 465],
-    ['smtp.zoho.com', 587],
+    ['mail.simply-biz.com', 465],
+    ['mail.simply-biz.com', 587],
+    ['simply-biz.com', 443],
     ['smtpout.secureserver.net', 465],
-    ['smtp.gmail.com', 465],
     ['api.resend.com', 443],
   ];
 
   if (
-    cfg.mode === 'smtp' &&
+    (cfg.mode === 'smtp' || cfg.mode === 'relay') &&
     cfg.host &&
     cfg.host !== 'SMTP_URL' &&
     cfg.host !== 'Not configured' &&
-    /^[a-zA-Z0-9.-]+$/.test(cfg.host)
+    /^[a-zA-Z0-9.-]+$/.test(cfg.host) &&
+    !targets.some(([h, p]) => h === cfg.host && p === cfg.port)
   ) {
     targets.unshift([cfg.host, cfg.port]);
-  } else {
-    targets.unshift(['mail.simplybiznest.com', 465]);
   }
 
   return Promise.all(targets.map(([host, port]) => probeTcp(host, port, 4000)));
@@ -268,8 +350,11 @@ export function buildQuoteEmailTemplate(
       ? `AED ${Number(payload.year2RenewalAed).toLocaleString()} / yr`
       : 'Disclosed prior to authority filing';
 
+  const mailEnv = resolveMailEnv();
+  const safeSenderEmail = escapeHtml(mailEnv.replyTo || SIMPLYBIZ_DEFAULT_EMAIL);
+
   const subject = sanitizeHeaderValue(
-    `SimplyBizNest Quote & Tracking ID ${payload.trackingCode} — ${payload.setupLabel}`
+    `Welcome from SimplyBiz — Quote & Tracking ID ${payload.trackingCode} (${payload.setupLabel})`
   );
 
   const html = `<!doctype html>
@@ -290,10 +375,10 @@ export function buildQuoteEmailTemplate(
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
                     <td align="left" valign="middle">
-                      <img src="${headerLogoSrc}" alt="simplybiznest.com" height="54" style="display:block;height:54px;width:auto;border:0;" />
+                      <img src="${headerLogoSrc}" alt="SimplyBiz" height="54" style="display:block;height:54px;width:auto;border:0;" />
                     </td>
                     <td align="right" valign="middle">
-                      <span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#1F65ED;">VIP EXPRESS DESK</span><br />
+                      <span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#1F65ED;">WELCOME DESK · SIMPLY-BIZ.COM</span><br />
                       <span style="font-family:'JetBrains Mono',Consolas,monospace;font-size:13px;font-weight:700;color:#0C1A38;">${safeTracking}</span>
                     </td>
                   </tr>
@@ -305,13 +390,13 @@ export function buildQuoteEmailTemplate(
             <tr>
               <td style="background-color:#0C1A38;padding:30px 32px;color:#FFFFFF;">
                 <p style="margin:0 0 8px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#93C5FD;">
-                  Form Submitted · Application Registered
+                  Welcome from simply-biz.com · Application Registered
                 </p>
                 <h1 style="margin:0 0 12px 0;font-size:22px;line-height:1.3;font-weight:900;color:#FFFFFF;">
-                  Your UAE Company Setup Cost Breakdown
+                  Welcome! Your UAE Company Setup Cost Breakdown
                 </h1>
                 <p style="margin:0 0 22px 0;font-size:14px;line-height:1.6;color:#CBD5E1;">
-                  Dear ${safeName}, thank you for submitting your UAE company formation request with simplybiznest.com. Below is your unique tracking ID and itemized setup estimate.
+                  Dear ${safeName}, thank you for submitting your UAE company formation request on simplybiznest.com. This official welcome email is sent from <a href="${SIMPLYBIZ_ORIGIN}" style="color:#93C5FD;text-decoration:none;font-weight:700;">https://simply-biz.com</a> with your live tracking ID and itemized setup estimate.
                 </p>
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#13264F;border:1px solid #1F65ED;border-radius:8px;">
                   <tr>
@@ -390,7 +475,7 @@ export function buildQuoteEmailTemplate(
                 </div>
 
                 <p style="margin:20px 0 0 0;font-size:12px;line-height:1.6;color:#475569;">
-                  Need to adjust visa counts or business activities? Reply directly to <a href="mailto:info@simplybiznest.com" style="color:#1F65ED;text-decoration:none;font-weight:600;">info@simplybiznest.com</a> with reference <strong>${safeTracking}</strong>.
+                  Need to adjust visa counts or business activities? Reply directly to <a href="mailto:${safeSenderEmail}" style="color:#1F65ED;text-decoration:none;font-weight:600;">${safeSenderEmail}</a> with reference <strong>${safeTracking}</strong>.
                 </p>
               </td>
             </tr>
@@ -401,18 +486,18 @@ export function buildQuoteEmailTemplate(
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
                     <td align="left" valign="top">
-                      <img src="${footerLogoSrc}" alt="simplybiznest.com" height="60" style="display:block;height:60px;width:auto;border:0;margin-bottom:14px;" />
+                      <img src="${footerLogoSrc}" alt="SimplyBiz" height="60" style="display:block;height:60px;width:auto;border:0;margin-bottom:14px;" />
                       <p style="margin:0 0 8px 0;font-size:13px;font-weight:700;color:#FFFFFF;">
-                        simplybiznest.com — UAE Company Formation &amp; Corporate Banking Desk
+                        simply-biz.com — UAE Company Formation &amp; Corporate Banking Desk
                       </p>
                       <p style="margin:0 0 12px 0;font-size:12px;line-height:1.6;color:#CBD5E1;">
-                        Official Desk: <a href="mailto:info@simplybiznest.com" style="color:#93C5FD;text-decoration:none;">info@simplybiznest.com</a> &nbsp;|&nbsp; Web: <a href="https://simplybiznest.com" style="color:#93C5FD;text-decoration:none;">https://simplybiznest.com</a>
+                        Welcome Desk: <a href="mailto:${safeSenderEmail}" style="color:#93C5FD;text-decoration:none;">${safeSenderEmail}</a> &nbsp;|&nbsp; Web: <a href="${SIMPLYBIZ_ORIGIN}" style="color:#93C5FD;text-decoration:none;">${SIMPLYBIZ_ORIGIN}</a>
                       </p>
                       <p style="margin:0;font-size:11px;line-height:1.5;color:#94A3B8;">
                         Regulatory Notice: Trade licenses and residency visas are issued solely by competent UAE authorities. Corporate bank account approval remains subject to independent bank KYC/AML compliance under CBUAE regulations.
                       </p>
                       <p style="margin:12px 0 0 0;font-size:11px;color:#94A3B8;">
-                        &copy; ${new Date().getFullYear()} simplybiznest.com. All rights reserved.
+                        &copy; ${new Date().getFullYear()} simply-biz.com. All rights reserved.
                       </p>
                     </td>
                   </tr>
@@ -427,7 +512,7 @@ export function buildQuoteEmailTemplate(
 </html>`;
 
   const text = [
-    `simplybiznest.com — UAE Company Setup Cost Breakdown`,
+    `simply-biz.com — Welcome & UAE Company Setup Cost Breakdown`,
     ``,
     `Tracking ID: ${payload.trackingCode}`,
     `Current Milestone: 01 - Form Submitted`,
@@ -441,10 +526,10 @@ export function buildQuoteEmailTemplate(
     `Estimated Year 1 Total: AED ${payload.estimatedAed.toLocaleString()} ($${payload.estimatedUsd.toLocaleString()} USD)`,
     `Year 2 Renewal Cap: ${payload.year2RenewalAed ? `AED ${payload.year2RenewalAed.toLocaleString()} / yr` : 'Disclosed prior to authority filing'}`,
     ``,
-    `Attached: ${COMPANY_PROFILE_PDF_FILENAME} (SimplyBizNest Company Profile & 2026 UAE Setup Guide)`,
+    `Attached: ${COMPANY_PROFILE_PDF_FILENAME} (Company Profile & 2026 UAE Setup Guide)`,
     ``,
     `Track your progress live: ${trackerUrl}`,
-    `Support: info@simplybiznest.com | https://simplybiznest.com`,
+    `Sent from ${SIMPLYBIZ_ORIGIN} | Support: ${mailEnv.replyTo || SIMPLYBIZ_DEFAULT_EMAIL}`,
   ].join('\n');
 
   return { subject, html, text };
@@ -488,6 +573,8 @@ async function dispatchEmailWithPdf(opts: {
   successPreviewLabel: string;
 }): Promise<QuoteEmailResult> {
   const {
+    mailRelayUrl,
+    mailRelaySecret,
     resendKey,
     smtpUrl,
     smtpHost,
@@ -496,10 +583,71 @@ async function dispatchEmailWithPdf(opts: {
     smtpUser,
     smtpPass,
     smtpFrom,
+    replyTo,
     missingKeys,
+    legacySenderDisabled,
   } = resolveMailEnv();
 
-  // Option 1: HTTPS Email Delivery via Resend (with base64 PDF attachment)
+  // Option 0: HTTPS Mail Relay hosted on https://simply-biz.com
+  if (mailRelayUrl) {
+    const relayHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (mailRelaySecret) {
+      relayHeaders.Authorization = `Bearer ${mailRelaySecret}`;
+    }
+
+    const relayRes = await fetch(mailRelayUrl, {
+      method: 'POST',
+      headers: relayHeaders,
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({
+        from: sanitizeHeaderValue(smtpFrom),
+        fromEmail: extractEmailAddress(smtpFrom),
+        replyTo: sanitizeHeaderValue(replyTo),
+        toEmail: sanitizeHeaderValue(opts.toEmail),
+        subject: opts.subject,
+        html: opts.html,
+        text: opts.text,
+        trackingCode: opts.trackingCode,
+        sourceSite: 'https://simplybiznest.com',
+        senderSite: SIMPLYBIZ_ORIGIN,
+        attachment: {
+          filename: COMPANY_PROFILE_PDF_FILENAME,
+          contentBase64: opts.pdfBuffer.toString('base64'),
+          contentType: 'application/pdf',
+        },
+      }),
+    });
+
+    const relayJson = (await relayRes.json().catch(() => ({}))) as {
+      ok?: boolean;
+      delivered?: boolean;
+      messageId?: string;
+      message?: string;
+      error?: string;
+    };
+
+    if (!relayRes.ok || relayJson.ok === false || relayJson.delivered === false) {
+      throw new Error(
+        relayJson.error ||
+          relayJson.message ||
+          `simply-biz.com mail relay failed (HTTP ${relayRes.status})`
+      );
+    }
+
+    return {
+      delivered: true,
+      mode: 'relay',
+      trackingCode: opts.trackingCode,
+      subject: opts.subject,
+      messageId: relayJson.messageId,
+      attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
+      message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail}.`,
+    };
+  }
+
+  // Option 1: HTTPS Email Delivery via Resend (sending from @simply-biz.com)
   if (resendKey) {
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -510,7 +658,7 @@ async function dispatchEmailWithPdf(opts: {
       body: JSON.stringify({
         from: sanitizeHeaderValue(smtpFrom),
         to: [sanitizeHeaderValue(opts.toEmail)],
-        reply_to: 'info@simplybiznest.com',
+        reply_to: sanitizeHeaderValue(replyTo),
         subject: opts.subject,
         html: opts.html,
         text: opts.text,
@@ -537,20 +685,23 @@ async function dispatchEmailWithPdf(opts: {
       subject: opts.subject,
       messageId: resendJson.id,
       attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-      message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} attached sent to ${opts.toEmail}.`,
+      message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail}.`,
     };
   }
 
   const hasSmtp = Boolean(smtpUrl || (smtpHost && smtpUser && smtpPass));
   if (!hasSmtp) {
     const missingDesc = missingKeys.length > 0 ? ` (missing: ${missingKeys.join(', ')})` : '';
+    const legacyNote = legacySenderDisabled
+      ? 'Welcome emails from simplybiznest.com are disabled. '
+      : '';
     return {
       delivered: false,
       mode: 'preview',
       trackingCode: opts.trackingCode,
       subject: opts.subject,
       attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-      message: `Tracking ID saved. Email delivery is in preview mode — add RESEND_API_KEY or SMTP credentials${missingDesc} to AI Studio Secrets or your server's environment variables / .env for live inbox delivery with ${COMPANY_PROFILE_PDF_FILENAME} attached.`,
+      message: `Tracking ID saved. ${legacyNote}Configure https://simply-biz.com email delivery (MAIL_RELAY_URL, RESEND_API_KEY with simply-biz.com, or SMTP_HOST=mail.simply-biz.com + SMTP_USER=info@simply-biz.com + SMTP_PASS)${missingDesc} in Secrets / .env to send ${COMPANY_PROFILE_PDF_FILENAME} live.`,
     };
   }
 
@@ -565,7 +716,7 @@ async function dispatchEmailWithPdf(opts: {
   const mailOptions = {
     from: sanitizeHeaderValue(smtpFrom),
     to: sanitizeHeaderValue(opts.toEmail),
-    replyTo: 'info@simplybiznest.com',
+    replyTo: sanitizeHeaderValue(replyTo),
     subject: opts.subject,
     html: opts.html,
     text: opts.text,
@@ -605,34 +756,36 @@ async function dispatchEmailWithPdf(opts: {
     const primaryProbe = await probeTcp(smtpHost, smtpPort, 2500);
     if (!primaryProbe.reachable) {
       const isSimplyBizHost =
-        smtpHost.toLowerCase() === 'mail.simplybiznest.com' ||
-        smtpHost.toLowerCase() === 'simplybiznest.com';
+        smtpHost.toLowerCase() === 'mail.simply-biz.com' ||
+        smtpHost.toLowerCase() === 'simply-biz.com';
 
       if (isSimplyBizHost) {
-        const [zoho465, zoho587, godaddy465] = await Promise.all([
-          probeTcp('smtp.zoho.com', 465, 2500),
-          probeTcp('smtp.zoho.com', 587, 2500),
+        const [sb587, godaddy465] = await Promise.all([
+          probeTcp('mail.simply-biz.com', 587, 2500),
           probeTcp('smtpout.secureserver.net', 465, 2500),
         ]);
 
         const fallbackAttempts: Array<{ host: string; port: number; secure: boolean; label: string }> = [];
-        if (zoho465.reachable) {
-          fallbackAttempts.push({ host: 'smtp.zoho.com', port: 465, secure: true, label: 'Zoho Mail' });
-        } else if (zoho587.reachable) {
-          fallbackAttempts.push({ host: 'smtp.zoho.com', port: 587, secure: false, label: 'Zoho Mail' });
+        if (sb587.reachable) {
+          fallbackAttempts.push({
+            host: 'mail.simply-biz.com',
+            port: 587,
+            secure: false,
+            label: 'simply-biz.com STARTTLS',
+          });
         }
         if (godaddy465.reachable) {
           fallbackAttempts.push({
             host: 'smtpout.secureserver.net',
             port: 465,
             secure: true,
-            label: 'GoDaddy relay',
+            label: 'simply-biz.com GoDaddy relay',
           });
         }
 
         if (fallbackAttempts.length === 0) {
           throw new Error(
-            `Outbound SMTP ports appear blocked on this host (${smtpHost}:${smtpPort}: ${primaryProbe.detail}; smtp.zoho.com:465: ${zoho465.detail}; smtpout.secureserver.net:465: ${godaddy465.detail}). Use RESEND_API_KEY (HTTPS port 443) for reliable inbox delivery.`
+            `Outbound SMTP ports appear blocked on this host (${smtpHost}:${smtpPort}: ${primaryProbe.detail}; mail.simply-biz.com:587: ${sb587.detail}; smtpout.secureserver.net:465: ${godaddy465.detail}). Use MAIL_RELAY_URL (https://simply-biz.com/...) or RESEND_API_KEY over HTTPS port 443.`
           );
         }
 
@@ -647,7 +800,7 @@ async function dispatchEmailWithPdf(opts: {
               subject: opts.subject,
               messageId: info.messageId,
               attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-              message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} attached sent to ${opts.toEmail} via ${attempt.label}.`,
+              message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail} via ${attempt.label}.`,
             };
           } catch (attemptErr) {
             const msg = attemptErr instanceof Error ? attemptErr.message : String(attemptErr);
@@ -658,7 +811,7 @@ async function dispatchEmailWithPdf(opts: {
       }
 
       throw new Error(
-        `Cannot reach SMTP server ${smtpHost}:${smtpPort} (${primaryProbe.detail}). If your host blocks outbound SMTP ports 465/587, set RESEND_API_KEY (HTTPS port 443) in .env / Secrets.`
+        `Cannot reach SMTP server ${smtpHost}:${smtpPort} (${primaryProbe.detail}). If your host blocks outbound SMTP ports 465/587, use MAIL_RELAY_URL (https://simply-biz.com/...) or RESEND_API_KEY over HTTPS port 443.`
       );
     }
   }
@@ -672,7 +825,7 @@ async function dispatchEmailWithPdf(opts: {
       subject: opts.subject,
       messageId: info.messageId,
       attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-      message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} attached sent to ${opts.toEmail}.`,
+      message: `${opts.successPreviewLabel} with ${COMPANY_PROFILE_PDF_FILENAME} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail}.`,
     };
   } catch (primaryErr) {
     const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
@@ -683,12 +836,8 @@ async function dispatchEmailWithPdf(opts: {
 export async function sendQuoteConfirmationEmail(
   payload: QuoteEmailPayload
 ): Promise<QuoteEmailResult> {
-  const resendKey = stripWrappingQuotes(process.env.RESEND_API_KEY);
-  const smtpUrl = stripWrappingQuotes(process.env.SMTP_URL);
-  const smtpHost = stripWrappingQuotes(process.env.SMTP_HOST);
-  const smtpUser = stripWrappingQuotes(process.env.SMTP_USER);
-  const smtpPass = stripWrappingQuotes(process.env.SMTP_PASS);
-  const useCidLogos = !resendKey && Boolean(smtpUrl || (smtpHost && smtpUser && smtpPass));
+  const cfg = getEmailConfigSummary();
+  const useCidLogos = cfg.mode === 'smtp';
 
   const { subject, html, text } = buildQuoteEmailTemplate(payload, useCidLogos);
   const pdfBuffer = await generateProposalBookletPdf({
@@ -704,7 +853,7 @@ export async function sendQuoteConfirmationEmail(
     text,
     trackingCode: payload.trackingCode,
     pdfBuffer,
-    successPreviewLabel: `Confirmation email (Tracking ID ${payload.trackingCode})`,
+    successPreviewLabel: `Welcome email (Tracking ID ${payload.trackingCode})`,
   });
 }
 
@@ -715,12 +864,8 @@ export async function sendCompanyProfileEmail(opts: {
   mainlandPriceAed?: number;
   appUrl?: string;
 }): Promise<QuoteEmailResult> {
-  const resendKey = stripWrappingQuotes(process.env.RESEND_API_KEY);
-  const smtpUrl = stripWrappingQuotes(process.env.SMTP_URL);
-  const smtpHost = stripWrappingQuotes(process.env.SMTP_HOST);
-  const smtpUser = stripWrappingQuotes(process.env.SMTP_USER);
-  const smtpPass = stripWrappingQuotes(process.env.SMTP_PASS);
-  const useCidLogos = !resendKey && Boolean(smtpUrl || (smtpHost && smtpUser && smtpPass));
+  const cfg = getEmailConfigSummary();
+  const useCidLogos = cfg.mode === 'smtp';
 
   const baseUrl = resolvePublicBaseUrl(opts.appUrl);
   const headerLogoSrc = useCidLogos
@@ -730,12 +875,15 @@ export async function sendCompanyProfileEmail(opts: {
     ? 'cid:sbn-footer-logo'
     : `${baseUrl}/assets/aistudio/Simply-Biz-Nest-Logo-white_388cc198.png`;
 
+  const mailEnv = resolveMailEnv();
+  const safeReplyEmail = escapeHtml(mailEnv.replyTo || SIMPLYBIZ_DEFAULT_EMAIL);
+
   const zeroVisa = opts.zeroVisaPriceAed || 5999;
   const oneVisa = opts.oneVisaPriceAed || 10500;
   const mainland = opts.mainlandPriceAed || 10999;
 
   const subject = sanitizeHeaderValue(
-    'SimplyBizNest Company Profile & 2026 UAE Business Setup Guide (PDF Attached)'
+    'Welcome from SimplyBiz — Company Profile & 2026 UAE Setup Guide (PDF Attached)'
   );
 
   const html = `<!doctype html>
@@ -752,19 +900,19 @@ export async function sendCompanyProfileEmail(opts: {
           <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;">
             <tr>
               <td style="background-color:#FFFFFF;padding:24px 32px;border-bottom:3px solid #1F65ED;">
-                <img src="${headerLogoSrc}" alt="simplybiznest.com" height="54" style="display:block;height:54px;width:auto;border:0;" />
+                <img src="${headerLogoSrc}" alt="SimplyBiz" height="54" style="display:block;height:54px;width:auto;border:0;" />
               </td>
             </tr>
             <tr>
               <td style="background-color:#0C1A38;padding:30px 32px;color:#FFFFFF;">
                 <p style="margin:0 0 8px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#93C5FD;">
-                  Company Profile &amp; 2026 UAE Guide
+                  Welcome from simply-biz.com · 2026 UAE Guide
                 </p>
                 <h1 style="margin:0 0 12px 0;font-size:22px;line-height:1.3;font-weight:900;color:#FFFFFF;">
-                  Your SimplyBizNest Company Profile PDF is Attached
+                  Your Company Profile PDF is Attached
                 </h1>
                 <p style="margin:0;font-size:14px;line-height:1.6;color:#CBD5E1;">
-                  Thank you for requesting our 2026 UAE Company Formation Guide. Attached is <strong>${COMPANY_PROFILE_PDF_FILENAME}</strong> with transparent Authority vs. Service fee breakdowns.
+                  Thank you for requesting our 2026 UAE Company Formation Guide on simplybiznest.com. Sent from <a href="${SIMPLYBIZ_ORIGIN}" style="color:#93C5FD;text-decoration:none;font-weight:700;">https://simply-biz.com</a>, with <strong>${COMPANY_PROFILE_PDF_FILENAME}</strong> attached.
                 </p>
               </td>
             </tr>
@@ -777,15 +925,15 @@ export async function sendCompanyProfileEmail(opts: {
                   <li><strong>Dubai Mainland DET LLC:</strong> AED ${mainland.toLocaleString()}</li>
                 </ul>
                 <p style="margin:0;">
-                  Ready for a custom quote? Visit <a href="${escapeHtml(baseUrl)}" style="color:#1F65ED;font-weight:700;text-decoration:none;">simplybiznest.com</a> or reply to <a href="mailto:info@simplybiznest.com" style="color:#1F65ED;font-weight:700;text-decoration:none;">info@simplybiznest.com</a>.
+                  Ready for a custom quote? Visit <a href="${escapeHtml(baseUrl)}" style="color:#1F65ED;font-weight:700;text-decoration:none;">simplybiznest.com</a> or reply to <a href="mailto:${safeReplyEmail}" style="color:#1F65ED;font-weight:700;text-decoration:none;">${safeReplyEmail}</a>.
                 </p>
               </td>
             </tr>
             <tr>
               <td style="background-color:#0C1A38;padding:24px 32px;color:#CBD5E1;font-size:12px;">
-                <img src="${footerLogoSrc}" alt="simplybiznest.com" height="52" style="display:block;height:52px;width:auto;border:0;margin-bottom:10px;" />
-                <p style="margin:0;color:#FFFFFF;font-weight:700;">simplybiznest.com — UAE Company Formation &amp; Corporate Banking Desk</p>
-                <p style="margin:4px 0 0 0;color:#94A3B8;">info@simplybiznest.com · https://simplybiznest.com</p>
+                <img src="${footerLogoSrc}" alt="SimplyBiz" height="52" style="display:block;height:52px;width:auto;border:0;margin-bottom:10px;" />
+                <p style="margin:0;color:#FFFFFF;font-weight:700;">simply-biz.com — UAE Company Formation &amp; Corporate Banking Desk</p>
+                <p style="margin:4px 0 0 0;color:#94A3B8;">${safeReplyEmail} · ${SIMPLYBIZ_ORIGIN}</p>
               </td>
             </tr>
           </table>
@@ -796,14 +944,14 @@ export async function sendCompanyProfileEmail(opts: {
 </html>`;
 
   const text = [
-    `simplybiznest.com — Company Profile & 2026 UAE Business Setup Guide`,
+    `simply-biz.com — Welcome & 2026 UAE Business Setup Guide`,
     ``,
     `Attached: ${COMPANY_PROFILE_PDF_FILENAME}`,
     `- Zero-Visa Free Zone: AED ${zeroVisa.toLocaleString()}`,
     `- 1-Visa Resident Free Zone: AED ${oneVisa.toLocaleString()}`,
     `- Dubai Mainland DET LLC: AED ${mainland.toLocaleString()}`,
     ``,
-    `Visit ${baseUrl} or email info@simplybiznest.com for tailored advisory.`,
+    `Sent from ${SIMPLYBIZ_ORIGIN} | Quote Portal: ${baseUrl} | Reply: ${mailEnv.replyTo || SIMPLYBIZ_DEFAULT_EMAIL}`,
   ].join('\n');
 
   const pdfBuffer = await generateProposalBookletPdf({

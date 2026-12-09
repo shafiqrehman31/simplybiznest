@@ -649,10 +649,10 @@ export function HeroExpressForm({
                 className="h-12 w-auto object-contain mb-3"
               />
               <p className="font-bold text-white">
-                simplybiznest.com — UAE Company Formation &amp; Corporate Banking Desk
+                simply-biz.com — UAE Company Formation &amp; Corporate Banking Desk
               </p>
               <p className="mt-1">
-                {config.contactEmail} · https://simplybiznest.com
+                info@simply-biz.com · https://simply-biz.com
               </p>
               <p className="mt-2 text-[11px] text-[#94A3B8]">
                 Trade licenses and visas are issued by competent UAE authorities. Corporate banking
