@@ -611,17 +611,17 @@ function renderSimplyBizEmailShell(opts: {
               </td>
             </tr>
 
-            <!-- Simply Biz #00106b Navy Hero with #F85507 Right Edge Accent matching Company Profile PDF -->
+            <!-- Clean, High-Contrast Welcome Section (No Dark Background) -->
             <tr>
-              <td style="background-color:${SIMPLYBIZ_NAVY};padding:26px 28px;border-right:10px solid ${SIMPLYBIZ_ORANGE};color:#FFFFFF;">
-                <p style="margin:0 0 6px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${SIMPLYBIZ_ORANGE};">
+              <td style="background-color:#FFFFFF;padding:24px 28px 20px 28px;border-bottom:1px solid #E2E8F0;">
+                <p style="margin:0 0 6px 0;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${SIMPLYBIZ_ORANGE};">
                   ${escapeHtml(opts.eyebrow)}
                 </p>
-                <h1 style="margin:0;font-size:22px;line-height:1.28;font-weight:800;color:#FFFFFF;">
+                <h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:800;color:${SIMPLYBIZ_NAVY};">
                   ${escapeHtml(opts.heroTitle)}
                 </h1>
-                <div style="width:76px;height:3px;background-color:${SIMPLYBIZ_ORANGE};margin:12px 0 14px 0;"></div>
-                <p style="margin:0;font-size:14px;line-height:1.6;color:#E2E8F0;">
+                <div style="width:64px;height:3px;background-color:${SIMPLYBIZ_ORANGE};margin:12px 0 14px 0;"></div>
+                <p style="margin:0;font-size:15px;line-height:1.65;color:#1E293B;">
                   ${opts.heroLeadHtml}
                 </p>
                 ${opts.heroCalloutHtml || ''}
@@ -630,7 +630,7 @@ function renderSimplyBizEmailShell(opts: {
 
             <!-- Compact Main Body -->
             <tr>
-              <td style="padding:24px 28px;background-color:#FFFFFF;">
+              <td style="padding:22px 28px 24px 28px;background-color:#FFFFFF;">
                 ${opts.bodyHtml}
               </td>
             </tr>
@@ -719,14 +719,14 @@ export function buildQuoteEmailTemplate(
   );
 
   const heroCalloutHtml = `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;background-color:#071980;border-left:4px solid ${SIMPLYBIZ_ORANGE};border-radius:6px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;background-color:#F8FAFC;border:1px solid #DCE3F0;border-left:4px solid ${SIMPLYBIZ_ORANGE};border-radius:6px;">
       <tr>
         <td style="padding:12px 16px;">
-          <span style="display:block;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#FFD8C2;font-weight:700;">Reference ID</span>
-          <span style="display:block;margin-top:2px;font-family:Consolas,'Courier New',monospace;font-size:18px;font-weight:700;color:#FFFFFF;letter-spacing:0.04em;">${safeTracking}</span>
+          <span style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#475569;font-weight:700;">Reference ID</span>
+          <span style="display:block;margin-top:2px;font-family:Consolas,'Courier New',monospace;font-size:18px;font-weight:800;color:${SIMPLYBIZ_NAVY};letter-spacing:0.04em;">${safeTracking}</span>
         </td>
         <td align="right" valign="middle" style="padding:12px 16px;">
-          <span style="display:inline-block;background-color:${SIMPLYBIZ_ORANGE};color:#FFFFFF;font-size:11px;font-weight:700;padding:6px 12px;border-radius:4px;white-space:nowrap;">
+          <span style="display:inline-block;background-color:${SIMPLYBIZ_ORANGE};color:#FFFFFF;font-size:11px;font-weight:700;padding:7px 12px;border-radius:4px;white-space:nowrap;">
             Company Profile PDF Attached
           </span>
         </td>
@@ -785,7 +785,7 @@ export function buildQuoteEmailTemplate(
     logoSrc,
     eyebrow: 'Simply Biz · UAE Business Setup Advisory',
     heroTitle: `Thank You, ${payload.fullName}!`,
-    heroLeadHtml: `We have received your UAE business setup inquiry. Our advisory team at <a href="${SIMPLYBIZ_ORIGIN}" style="color:#FFD8C2;text-decoration:none;font-weight:700;">www.simply-biz.com</a> will reach out shortly, and our official Company Profile PDF is attached.`,
+    heroLeadHtml: `We have received your UAE business setup inquiry. Our advisory team at <a href="${SIMPLYBIZ_ORIGIN}" style="color:${SIMPLYBIZ_ORANGE};text-decoration:none;font-weight:700;">www.simply-biz.com</a> will reach out shortly, and our official Company Profile PDF is attached.`,
     heroCalloutHtml,
     bodyHtml,
     ctaBannerText: 'Speak with a Simply Biz advisor directly on WhatsApp.',
@@ -856,13 +856,13 @@ function buildAdminLeadNotificationTemplate(
   );
 
   const heroCalloutHtml = `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:18px;background-color:#071980;border:1px solid ${SIMPLYBIZ_ORANGE};border-radius:8px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;background-color:#F8FAFC;border:1px solid #DCE3F0;border-left:4px solid ${SIMPLYBIZ_ORANGE};border-radius:6px;">
       <tr>
-        <td style="padding:14px 18px;">
-          <span style="display:block;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#FFD8C2;font-weight:700;">Lead Reference · Source: ${safeSource}</span>
-          <span style="display:block;margin-top:4px;font-family:Consolas,'Courier New',monospace;font-size:20px;font-weight:700;color:#FFFFFF;">${safeTracking}</span>
+        <td style="padding:12px 16px;">
+          <span style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#475569;font-weight:700;">Lead Reference · Source: ${safeSource}</span>
+          <span style="display:block;margin-top:2px;font-family:Consolas,'Courier New',monospace;font-size:19px;font-weight:800;color:${SIMPLYBIZ_NAVY};">${safeTracking}</span>
         </td>
-        <td align="right" valign="middle" style="padding:14px 18px;">
+        <td align="right" valign="middle" style="padding:12px 16px;">
           <a href="${escapeHtml(clientWaHref)}" style="display:inline-block;background-color:${SIMPLYBIZ_ORANGE};color:#FFFFFF;text-decoration:none;font-size:12px;font-weight:700;padding:10px 15px;border-radius:6px;white-space:nowrap;">
             Message Lead on WhatsApp
           </a>
