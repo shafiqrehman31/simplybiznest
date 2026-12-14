@@ -7,28 +7,45 @@ import { generateProposalBookletPdf } from './booklet.ts';
 
 const __emailDir = path.dirname(fileURLToPath(import.meta.url));
 
-function resolvePublicAssetPath(relPath: string): string {
-  const candidates = [
-    path.resolve(process.cwd(), 'public', relPath),
-    path.resolve(process.cwd(), 'dist', relPath),
-    path.resolve(__emailDir, '..', 'public', relPath),
-    path.resolve(__emailDir, '..', 'dist', relPath),
-    path.resolve(__emailDir, '..', '..', 'public', relPath),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
+function resolveFirstExistingAssetPath(relPaths: string[]): { absPath: string; relPath: string } {
+  for (const relPath of relPaths) {
+    const candidates = [
+      path.resolve(process.cwd(), 'public', relPath),
+      path.resolve(process.cwd(), 'dist', relPath),
+      path.resolve(__emailDir, '..', 'public', relPath),
+      path.resolve(__emailDir, '..', 'dist', relPath),
+      path.resolve(__emailDir, '..', '..', 'public', relPath),
+    ];
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate)) {
+        return { absPath: candidate, relPath };
+      }
     }
   }
-  return candidates[0];
+  const fallbackRel = relPaths[0];
+  return {
+    absPath: path.resolve(process.cwd(), 'public', fallbackRel),
+    relPath: fallbackRel,
+  };
 }
 
 export const COMPANY_PROFILE_PDF_FILENAME = 'Simply-Biz-Company-Profile.pdf';
-export const COMPANY_PROFILE_PDF_REL_PATH =
-  'assets/aistudio/Siimply_Biz_Company_Profile__1__5083de67_5083de67.pdf';
-export const SIMPLYBIZ_LOGO_REL_PATH = 'assets/aistudio/Simply-Biz-Logo-png_ca8d7e32.png';
-export const COMPANY_PROFILE_PDF_PATH = resolvePublicAssetPath(COMPANY_PROFILE_PDF_REL_PATH);
-export const SIMPLYBIZ_LOGO_PATH = resolvePublicAssetPath(SIMPLYBIZ_LOGO_REL_PATH);
+export const COMPANY_PROFILE_PDF_REL_PATHS = [
+  'assets/aistudio/Simply-Biz-Company-Profile.pdf',
+  'assets/aistudio/Siimply_Biz_Company_Profile__1__5083de67_5083de67.pdf',
+];
+export const SIMPLYBIZ_LOGO_REL_PATHS = [
+  'assets/aistudio/website-logo.png',
+  'assets/aistudio/Simply-Biz-Logo-png_ca8d7e32.png',
+];
+export const COMPANY_PROFILE_PDF_REL_PATH = COMPANY_PROFILE_PDF_REL_PATHS[0];
+export const SIMPLYBIZ_LOGO_REL_PATH = SIMPLYBIZ_LOGO_REL_PATHS[0];
+export const COMPANY_PROFILE_PDF_PATH = resolveFirstExistingAssetPath(
+  COMPANY_PROFILE_PDF_REL_PATHS
+).absPath;
+export const SIMPLYBIZ_LOGO_PATH = resolveFirstExistingAssetPath(
+  SIMPLYBIZ_LOGO_REL_PATHS
+).absPath;
 
 export const SIMPLYBIZ_ORIGIN = 'https://simply-biz.com';
 export const SIMPLYBIZ_WEBSITE_DISPLAY = 'www.simply-biz.com';
@@ -438,9 +455,9 @@ async function getSimplyBizProfilePdfBuffer(fallbackPrices?: {
   oneVisaPriceAed?: number;
   mainlandPriceAed?: number;
 }): Promise<Buffer> {
-  const resolvedPdfPath = resolvePublicAssetPath(COMPANY_PROFILE_PDF_REL_PATH);
-  if (fs.existsSync(resolvedPdfPath)) {
-    return fs.promises.readFile(resolvedPdfPath);
+  const resolved = resolveFirstExistingAssetPath(COMPANY_PROFILE_PDF_REL_PATHS);
+  if (fs.existsSync(resolved.absPath)) {
+    return fs.promises.readFile(resolved.absPath);
   }
   return generateProposalBookletPdf({
     zeroVisaPriceAed: fallbackPrices?.zeroVisaPriceAed || 5999,
@@ -449,19 +466,80 @@ async function getSimplyBizProfilePdfBuffer(fallbackPrices?: {
   });
 }
 
-function getSimplyBizLogoBuffer(): Buffer | null {
-  const resolvedLogoPath = resolvePublicAssetPath(SIMPLYBIZ_LOGO_REL_PATH);
-  if (!fs.existsSync(resolvedLogoPath)) return null;
+function detectImageMimeType(buf: Buffer): { mime: string; ext: string } {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { mime: 'image/png', ext: 'png' };
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { mime: 'image/jpeg', ext: 'jpg' };
+  }
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { mime: 'image/webp', ext: 'webp' };
+  }
+  return { mime: 'image/png', ext: 'png' };
+}
+
+function getSimplyBizLogoAsset(): {
+  buffer: Buffer;
+  relPath: string;
+  mime: string;
+  filename: string;
+  displayWidth: number;
+  displayHeight: number;
+} | null {
+  const resolved = resolveFirstExistingAssetPath(SIMPLYBIZ_LOGO_REL_PATHS);
+  if (!fs.existsSync(resolved.absPath)) return null;
   try {
-    return fs.readFileSync(resolvedLogoPath);
+    const buffer = fs.readFileSync(resolved.absPath);
+    const { mime, ext } = detectImageMimeType(buffer);
+    let displayWidth = 176;
+    let displayHeight = 52;
+
+    // Read PNG IHDR intrinsic dimensions so square vs horizontal logos never distort
+    if (
+      mime === 'image/png' &&
+      buffer.length >= 24 &&
+      buffer.subarray(12, 16).toString('ascii') === 'IHDR'
+    ) {
+      const natW = buffer.readUInt32BE(16);
+      const natH = buffer.readUInt32BE(20);
+      if (natW > 0 && natH > 0) {
+        const ratio = natW / natH;
+        if (ratio <= 1.35) {
+          displayHeight = 92;
+          displayWidth = Math.round(92 * ratio);
+        } else {
+          displayHeight = 48;
+          displayWidth = Math.min(220, Math.max(100, Math.round(48 * ratio)));
+        }
+      }
+    }
+
+    return {
+      buffer,
+      relPath: resolved.relPath,
+      mime,
+      filename: `simply-biz-logo.${ext}`,
+      displayWidth,
+      displayHeight,
+    };
   } catch {
     return null;
   }
 }
 
+function getPublicLogoUrl(baseUrl: string): string {
+  const resolved = resolveFirstExistingAssetPath(SIMPLYBIZ_LOGO_REL_PATHS);
+  return `${baseUrl}/${resolved.relPath}`;
+}
+
 function shouldUseInlineCidLogo(): boolean {
   const cfg = getEmailConfigSummary();
-  return cfg.mode !== 'relay' && Boolean(getSimplyBizLogoBuffer());
+  return cfg.mode !== 'relay' && Boolean(getSimplyBizLogoAsset());
 }
 
 function getSmtpLogoAttachments(): Array<{
@@ -471,13 +549,13 @@ function getSmtpLogoAttachments(): Array<{
   cid: string;
   contentDisposition: 'inline';
 }> {
-  const logoBuffer = getSimplyBizLogoBuffer();
-  if (!logoBuffer) return [];
+  const logo = getSimplyBizLogoAsset();
+  if (!logo) return [];
   return [
     {
-      filename: 'simply-biz-logo.png',
-      content: logoBuffer,
-      contentType: 'image/png',
+      filename: logo.filename,
+      content: logo.buffer,
+      contentType: logo.mime,
       cid: 'simplybiz-logo',
       contentDisposition: 'inline',
     },
@@ -498,6 +576,10 @@ function renderSimplyBizEmailShell(opts: {
   ctaBannerHref: string;
   senderEmail: string;
 }): string {
+  const logoAsset = getSimplyBizLogoAsset();
+  const logoW = logoAsset?.displayWidth ?? 176;
+  const logoH = logoAsset?.displayHeight ?? 52;
+
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -512,12 +594,12 @@ function renderSimplyBizEmailShell(opts: {
           <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #DCE3F0;border-radius:12px;overflow:hidden;">
             <!-- Crisp White Header with Prominent Simply Biz Logo -->
             <tr>
-              <td style="background-color:#FFFFFF;padding:8px 28px;border-bottom:4px solid ${SIMPLYBIZ_ORANGE};">
+              <td style="background-color:#FFFFFF;padding:12px 28px;border-bottom:4px solid ${SIMPLYBIZ_ORANGE};">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
                     <td align="left" valign="middle" style="padding:0;">
                       <a href="${SIMPLYBIZ_ORIGIN}" style="text-decoration:none;border:0;display:inline-block;">
-                        <img src="${opts.logoSrc}" alt="Simply Biz" width="108" height="108" style="display:block;width:108px;height:108px;border:0;" />
+                        <img src="${opts.logoSrc}" alt="Simply Biz" width="${logoW}" height="${logoH}" style="display:block;width:${logoW}px;height:${logoH}px;border:0;" />
                       </a>
                     </td>
                     <td align="right" valign="middle">
@@ -615,9 +697,7 @@ export function buildQuoteEmailTemplate(
   useCidLogos: boolean
 ): { subject: string; html: string; text: string } {
   const baseUrl = resolvePublicBaseUrl(payload.appUrl);
-  const logoSrc = useCidLogos
-    ? 'cid:simplybiz-logo'
-    : `${baseUrl}/assets/aistudio/Simply-Biz-Logo-png_ca8d7e32.png`;
+  const logoSrc = useCidLogos ? 'cid:simplybiz-logo' : getPublicLogoUrl(baseUrl);
 
   const safeTracking = escapeHtml(payload.trackingCode);
   const safeName = escapeHtml(payload.fullName);
@@ -741,9 +821,7 @@ function buildAdminLeadNotificationTemplate(
   useCidLogos: boolean
 ): { subject: string; html: string; text: string } {
   const baseUrl = resolvePublicBaseUrl(payload.appUrl);
-  const logoSrc = useCidLogos
-    ? 'cid:simplybiz-logo'
-    : `${baseUrl}/assets/aistudio/Simply-Biz-Logo-png_ca8d7e32.png`;
+  const logoSrc = useCidLogos ? 'cid:simplybiz-logo' : getPublicLogoUrl(baseUrl);
 
   const mailEnv = resolveMailEnv();
   const senderEmail = mailEnv.replyTo || SIMPLYBIZ_DEFAULT_EMAIL;
@@ -1138,12 +1216,12 @@ async function dispatchSingleEmail(opts: {
 
       const resendAttachments: Array<Record<string, unknown>> = [];
       if (opts.html.includes('cid:simplybiz-logo')) {
-        const logoBuffer = getSimplyBizLogoBuffer();
-        if (logoBuffer) {
+        const logoAsset = getSimplyBizLogoAsset();
+        if (logoAsset) {
           resendAttachments.push({
-            filename: 'simply-biz-logo.png',
-            content: logoBuffer.toString('base64'),
-            content_type: 'image/png',
+            filename: logoAsset.filename,
+            content: logoAsset.buffer.toString('base64'),
+            content_type: logoAsset.mime,
             content_id: 'simplybiz-logo',
           });
         }
@@ -1393,9 +1471,7 @@ export async function sendCompanyProfileEmail(opts: {
   const useCidLogos = shouldUseInlineCidLogo();
 
   const baseUrl = resolvePublicBaseUrl(opts.appUrl);
-  const logoSrc = useCidLogos
-    ? 'cid:simplybiz-logo'
-    : `${baseUrl}/assets/aistudio/Simply-Biz-Logo-png_ca8d7e32.png`;
+  const logoSrc = useCidLogos ? 'cid:simplybiz-logo' : getPublicLogoUrl(baseUrl);
 
   const mailEnv = resolveMailEnv();
   const senderEmail = mailEnv.replyTo || SIMPLYBIZ_DEFAULT_EMAIL;

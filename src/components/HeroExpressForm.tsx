@@ -594,8 +594,15 @@ export function HeroExpressForm({
             {/* Email Header with Simply Biz Logo */}
             <div className="px-6 py-4 bg-white border-b-4 border-[#F85507] flex items-center justify-between gap-4">
               <img
-                src="/assets/aistudio/Simply-Biz-Logo-png_ca8d7e32.png"
+                src="/assets/aistudio/website-logo.png"
                 alt="Simply Biz"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.dataset.fallback) {
+                    img.dataset.fallback = '1';
+                    img.src = '/assets/aistudio/Simply-Biz-Logo-png_ca8d7e32.png';
+                  }
+                }}
                 className="h-12 w-auto object-contain"
               />
               <div className="text-right">
