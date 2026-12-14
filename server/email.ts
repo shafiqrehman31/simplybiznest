@@ -18,6 +18,7 @@ export const SIMPLYBIZ_ORIGIN = 'https://simply-biz.com';
 export const SIMPLYBIZ_WEBSITE_DISPLAY = 'www.simply-biz.com';
 export const SIMPLYBIZ_DEFAULT_EMAIL = 'info@simply-biz.com';
 export const SIMPLYBIZ_DEFAULT_FROM = 'Simply Biz <info@simply-biz.com>';
+export const SIMPLYBIZNEST_RESEND_FALLBACK_FROM = 'Simply Biz <info@simplybiznest.com>';
 export const SIMPLYBIZ_PHONE_DISPLAY = '+971 52 732 9994';
 export const SIMPLYBIZ_PHONE_DIGITS = '971527329994';
 export const SIMPLYBIZ_ADDRESS =
@@ -186,9 +187,15 @@ function parseRelayUrl(raw: string): URL | null {
 }
 
 export function getLeadNotificationRecipients(): string[] {
-  const raw = stripWrappingQuotes(process.env.LEAD_NOTIFY_EMAILS);
-  const extra = raw
-    ? raw
+  const combined = [
+    stripWrappingQuotes(process.env.LEAD_NOTIFY_EMAILS),
+    stripWrappingQuotes(process.env.ADMIN_LEAD_EMAIL),
+  ]
+    .filter(Boolean)
+    .join(',');
+
+  const extra = combined
+    ? combined
         .split(/[,\s;]+/)
         .map((s) => s.trim())
         .filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s))
@@ -241,6 +248,11 @@ function resolveMailEnv() {
       ? rawReplyTo
       : extractEmailAddress(smtpFrom);
 
+  const rawResendFrom = stripWrappingQuotes(process.env.RESEND_FROM);
+  const rawResendFallbackFrom = stripWrappingQuotes(process.env.RESEND_FALLBACK_FROM);
+  const resendFrom = rawResendFrom || smtpFrom;
+  const resendFallbackFrom = rawResendFallbackFrom || SIMPLYBIZNEST_RESEND_FALLBACK_FROM;
+
   const missingKeys: string[] = [];
   if (!mailRelayUrl && !resendKey && !smtpUrl) {
     if (!smtpHost) missingKeys.push('SMTP_HOST');
@@ -253,6 +265,8 @@ function resolveMailEnv() {
     mailRelayUrlObj,
     mailRelaySecret,
     resendKey,
+    resendFrom,
+    resendFallbackFrom,
     smtpUrl,
     smtpHost,
     smtpPort,
@@ -271,6 +285,7 @@ export function getEmailConfigSummary(): EmailConfigSummary {
     mailRelayUrl,
     mailRelayUrlObj,
     resendKey,
+    resendFrom,
     smtpUrl,
     smtpHost,
     smtpPort,
@@ -309,7 +324,7 @@ export function getEmailConfigSummary(): EmailConfigSummary {
       host: 'api.resend.com',
       port: 443,
       secure: true,
-      from: smtpFrom,
+      from: resendFrom,
       replyTo,
       hasUser: true,
       hasPass: true,
@@ -380,6 +395,7 @@ function probeTcp(host: string, port: number, timeoutMs = 4000): Promise<Connect
 export async function diagnoseEmailConnectivity(): Promise<ConnectivityProbeItem[]> {
   const cfg = getEmailConfigSummary();
   const targets: Array<[string, number]> = [
+    ['smtp.office365.com', 587],
     ['mail.simply-biz.com', 465],
     ['mail.simply-biz.com', 587],
     ['simply-biz.com', 443],
@@ -891,6 +907,8 @@ async function dispatchSingleEmail(opts: {
     mailRelayUrl,
     mailRelaySecret,
     resendKey,
+    resendFrom,
+    resendFallbackFrom,
     smtpUrl,
     smtpHost,
     smtpPort,
@@ -971,62 +989,271 @@ async function dispatchSingleEmail(opts: {
 
   const hasSmtp = Boolean(smtpUrl || (smtpHost && smtpUser && smtpPass));
 
-  // Option 1: HTTPS Email Delivery via Resend (sending from @simply-biz.com)
-  if (resendKey) {
-    const resendPayload: Record<string, unknown> = {
+  const trySendViaSmtp = async (): Promise<QuoteEmailResult> => {
+    const attachments: Array<{
+      filename: string;
+      path?: string;
+      cid?: string;
+      content?: Buffer;
+      contentType?: string;
+    }> = opts.html.includes('cid:simplybiz-logo') ? [...getLogoAttachments()] : [];
+
+    if (opts.pdfBuffer) {
+      attachments.push({
+        filename: COMPANY_PROFILE_PDF_FILENAME,
+        content: opts.pdfBuffer,
+        contentType: 'application/pdf',
+      });
+    }
+
+    const mailOptions = {
       from: sanitizeHeaderValue(smtpFrom),
-      to: [sanitizeHeaderValue(opts.toEmail)],
-      reply_to: effectiveReplyTo,
+      to: sanitizeHeaderValue(opts.toEmail),
+      replyTo: effectiveReplyTo,
       subject: opts.subject,
       html: opts.html,
       text: opts.text,
+      attachments,
     };
 
-    if (opts.pdfBuffer) {
-      resendPayload.attachments = [
-        {
-          filename: COMPANY_PROFILE_PDF_FILENAME,
-          content: opts.pdfBuffer.toString('base64'),
-          content_type: 'application/pdf',
-        },
-      ];
+    const sendViaHost = async (host: string, port: number, secure: boolean) => {
+      const transporter = smtpUrl
+        ? nodemailer.createTransport(smtpUrl)
+        : nodemailer.createTransport({
+            host,
+            port,
+            secure,
+            requireTLS: !secure && port === 587,
+            tls: {
+              minVersion: 'TLSv1.2',
+            },
+            connectionTimeout: 7000,
+            greetingTimeout: 7000,
+            socketTimeout: 10000,
+            auth: {
+              user: smtpUser,
+              pass: smtpPass,
+            },
+          });
+      const sendPromise = transporter.sendMail(mailOptions);
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => {
+          try {
+            transporter.close();
+          } catch {
+            // ignore close error
+          }
+          reject(new Error(`SMTP timeout connecting to ${host}:${port}`));
+        }, 14000)
+      );
+      return Promise.race([sendPromise, timeoutPromise]);
+    };
+
+    if (!smtpUrl) {
+      const primaryProbe = await probeTcp(smtpHost, smtpPort, 3000);
+      if (!primaryProbe.reachable) {
+        const isSimplyBizHost =
+          smtpHost.toLowerCase() === 'mail.simply-biz.com' ||
+          smtpHost.toLowerCase() === 'simply-biz.com';
+
+        if (isSimplyBizHost) {
+          const [sb587, godaddy465] = await Promise.all([
+            probeTcp('mail.simply-biz.com', 587, 2500),
+            probeTcp('smtpout.secureserver.net', 465, 2500),
+          ]);
+
+          const fallbackAttempts: Array<{
+            host: string;
+            port: number;
+            secure: boolean;
+            label: string;
+          }> = [];
+          if (sb587.reachable) {
+            fallbackAttempts.push({
+              host: 'mail.simply-biz.com',
+              port: 587,
+              secure: false,
+              label: 'simply-biz.com STARTTLS',
+            });
+          }
+          if (godaddy465.reachable) {
+            fallbackAttempts.push({
+              host: 'smtpout.secureserver.net',
+              port: 465,
+              secure: true,
+              label: 'simply-biz.com GoDaddy relay',
+            });
+          }
+
+          if (fallbackAttempts.length === 0) {
+            throw new Error(
+              `Outbound SMTP ports appear blocked on this host (${smtpHost}:${smtpPort}: ${primaryProbe.detail}; mail.simply-biz.com:587: ${sb587.detail}; smtpout.secureserver.net:465: ${godaddy465.detail}). Use MAIL_RELAY_URL (https://simply-biz.com/...) or RESEND_API_KEY over HTTPS port 443.`
+            );
+          }
+
+          const errors: string[] = [`${smtpHost}:${smtpPort} (${primaryProbe.detail})`];
+          for (const attempt of fallbackAttempts) {
+            try {
+              const info = await sendViaHost(attempt.host, attempt.port, attempt.secure);
+              return {
+                delivered: true,
+                mode: 'smtp',
+                trackingCode: opts.trackingCode,
+                subject: opts.subject,
+                messageId: info.messageId,
+                attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
+                message: `${opts.successPreviewLabel}${opts.pdfBuffer ? ` with ${COMPANY_PROFILE_PDF_FILENAME}` : ''} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail} via ${attempt.label}.`,
+              };
+            } catch (attemptErr) {
+              const msg = attemptErr instanceof Error ? attemptErr.message : String(attemptErr);
+              errors.push(`${attempt.host}:${attempt.port} (${msg})`);
+            }
+          }
+          throw new Error(`SMTP delivery failed: ${errors.join(' | ')}`);
+        }
+
+        throw new Error(
+          `Cannot reach SMTP server ${smtpHost}:${smtpPort} (${primaryProbe.detail}). If your host blocks outbound SMTP ports 465/587, use MAIL_RELAY_URL (https://simply-biz.com/...) or RESEND_API_KEY over HTTPS port 443.`
+        );
+      }
     }
 
-    const resendRes = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(resendPayload),
-    });
-    const resendJson = (await resendRes.json().catch(() => ({}))) as {
-      id?: string;
-      message?: string;
+    try {
+      const info = await sendViaHost(smtpHost, smtpPort, smtpSecure);
+      return {
+        delivered: true,
+        mode: 'smtp',
+        trackingCode: opts.trackingCode,
+        subject: opts.subject,
+        messageId: info.messageId,
+        attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
+        message: `${opts.successPreviewLabel}${opts.pdfBuffer ? ` with ${COMPANY_PROFILE_PDF_FILENAME}` : ''} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail}.`,
+      };
+    } catch (primaryErr) {
+      const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+      throw new Error(`SMTP (${smtpHost}:${smtpPort}) failed: ${primaryMsg}`);
+    }
+  };
+
+  // Option 1: HTTPS Email Delivery via Resend (prefers @simply-biz.com; if Resend rejects @simply-biz.com, tries configured @simply-biz.com SMTP first, then falls back to @simplybiznest.com on Resend)
+  if (resendKey) {
+    const sendViaResend = async (fromHeader: string) => {
+      const resendPayload: Record<string, unknown> = {
+        from: sanitizeHeaderValue(fromHeader),
+        to: [sanitizeHeaderValue(opts.toEmail)],
+        reply_to: effectiveReplyTo,
+        subject: opts.subject,
+        html: opts.html,
+        text: opts.text,
+      };
+
+      if (opts.pdfBuffer) {
+        resendPayload.attachments = [
+          {
+            filename: COMPANY_PROFILE_PDF_FILENAME,
+            content: opts.pdfBuffer.toString('base64'),
+            content_type: 'application/pdf',
+          },
+        ];
+      }
+
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(resendPayload),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        id?: string;
+        message?: string;
+      };
+      return { res, json, fromHeader };
     };
-    if (resendRes.ok) {
+
+    const primaryResendFrom = resendFrom || smtpFrom;
+    let attempt = await sendViaResend(primaryResendFrom);
+    let usedFrom = primaryResendFrom;
+
+    if (attempt.res.ok) {
+      const senderDomainEmail = extractEmailAddress(usedFrom);
       return {
         delivered: true,
         mode: 'resend',
         trackingCode: opts.trackingCode,
         subject: opts.subject,
-        messageId: resendJson.id,
+        messageId: attempt.json.id,
         attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-        message: `${opts.successPreviewLabel}${opts.pdfBuffer ? ` with ${COMPANY_PROFILE_PDF_FILENAME}` : ''} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail}.`,
+        message: `${opts.successPreviewLabel}${opts.pdfBuffer ? ` with ${COMPANY_PROFILE_PDF_FILENAME}` : ''} sent via Simply Biz (${senderDomainEmail}) to ${opts.toEmail}.`,
+      };
+    }
+
+    const firstErrMsg =
+      attempt.json.message || `Resend email API failed (HTTP ${attempt.res.status})`;
+    const primaryAddr = extractEmailAddress(primaryResendFrom).toLowerCase();
+    const fallbackAddr = extractEmailAddress(resendFallbackFrom).toLowerCase();
+    const canFallbackDomain =
+      /not authorized|domain/i.test(firstErrMsg) &&
+      primaryAddr !== fallbackAddr &&
+      !primaryAddr.endsWith('@simplybiznest.com');
+
+    // If SMTP (e.g., smtp.office365.com as info@simply-biz.com) is configured, prefer sending from @simply-biz.com before falling back to @simplybiznest.com
+    let smtpErrMsg = '';
+    if (hasSmtp) {
+      try {
+        console.warn(
+          `Resend primary sender ${primaryResendFrom} rejected (${firstErrMsg}); attempting configured SMTP (${smtpHost}:${smtpPort}) from ${smtpFrom}.`
+        );
+        return await trySendViaSmtp();
+      } catch (smtpErr) {
+        smtpErrMsg = smtpErr instanceof Error ? smtpErr.message : String(smtpErr);
+        console.warn(`Configured SMTP failed (${smtpErrMsg}); checking Resend fallback domain.`);
+      }
+    }
+
+    if (canFallbackDomain) {
+      console.warn(
+        `Retrying Resend via ${resendFallbackFrom} with reply-to ${effectiveReplyTo}.`
+      );
+      const fallbackAttempt = await sendViaResend(resendFallbackFrom);
+      if (fallbackAttempt.res.ok) {
+        usedFrom = resendFallbackFrom;
+        const senderDomainEmail = extractEmailAddress(usedFrom);
+        return {
+          delivered: true,
+          mode: 'resend',
+          trackingCode: opts.trackingCode,
+          subject: opts.subject,
+          messageId: fallbackAttempt.json.id,
+          attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
+          message: `${opts.successPreviewLabel}${opts.pdfBuffer ? ` with ${COMPANY_PROFILE_PDF_FILENAME}` : ''} sent via Simply Biz (${senderDomainEmail}) to ${opts.toEmail}.`,
+        };
+      }
+
+      const fallbackErrMsg =
+        fallbackAttempt.json.message ||
+        `Resend email API failed (HTTP ${fallbackAttempt.res.status})`;
+      attempt = {
+        ...fallbackAttempt,
+        json: {
+          ...fallbackAttempt.json,
+          message: `${firstErrMsg} (fallback ${fallbackAddr} also failed: ${fallbackErrMsg})`,
+        },
       };
     }
 
     const resendErrMsg =
-      resendJson.message || `Resend email API failed (HTTP ${resendRes.status})`;
+      attempt.json.message || `Resend email API failed (HTTP ${attempt.res.status})`;
 
-    if (!hasSmtp) {
-      const domainHint = /not authorized|domain/i.test(resendErrMsg)
-        ? ' In Resend, verify simply-biz.com under Domains and generate an API key with "All domains" or "simply-biz.com" permission — or remove RESEND_API_KEY and configure SMTP / MAIL_RELAY_URL.'
-        : '';
-      throw new Error(`${resendErrMsg}.${domainHint}`.replace(/\.\./g, '.'));
+    if (smtpErrMsg) {
+      throw new Error(`${smtpErrMsg} | Resend error: ${resendErrMsg}`);
     }
 
-    console.warn(`Resend failed (${resendErrMsg}); falling back to configured SMTP.`);
+    const domainHint = /not authorized|domain/i.test(resendErrMsg)
+      ? ' In Resend, verify simply-biz.com or simplybiznest.com under Domains and make sure RESEND_API_KEY has permission for that domain — or set RESEND_FROM / SMTP / MAIL_RELAY_URL.'
+      : '';
+    throw new Error(`${resendErrMsg}.${domainHint}`.replace(/\.\./g, '.'));
   }
 
   if (!hasSmtp) {
@@ -1040,145 +1267,11 @@ async function dispatchSingleEmail(opts: {
       trackingCode: opts.trackingCode,
       subject: opts.subject,
       attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-      message: `Tracking ID saved. ${legacyNote}Configure https://simply-biz.com email delivery (MAIL_RELAY_URL, RESEND_API_KEY with simply-biz.com, or SMTP_HOST=mail.simply-biz.com + SMTP_USER=info@simply-biz.com + SMTP_PASS)${missingDesc} in Secrets / .env to send ${COMPANY_PROFILE_PDF_FILENAME} live.`,
+      message: `Tracking ID saved. ${legacyNote}Configure https://simply-biz.com email delivery (MAIL_RELAY_URL, RESEND_API_KEY with simply-biz.com, or SMTP_HOST=smtp.office365.com + SMTP_USER=info@simply-biz.com + SMTP_PASS)${missingDesc} in Secrets / .env to send ${COMPANY_PROFILE_PDF_FILENAME} live.`,
     };
   }
 
-  const attachments: Array<{
-    filename: string;
-    path?: string;
-    cid?: string;
-    content?: Buffer;
-    contentType?: string;
-  }> = [...getLogoAttachments()];
-
-  if (opts.pdfBuffer) {
-    attachments.push({
-      filename: COMPANY_PROFILE_PDF_FILENAME,
-      content: opts.pdfBuffer,
-      contentType: 'application/pdf',
-    });
-  }
-
-  const mailOptions = {
-    from: sanitizeHeaderValue(smtpFrom),
-    to: sanitizeHeaderValue(opts.toEmail),
-    replyTo: effectiveReplyTo,
-    subject: opts.subject,
-    html: opts.html,
-    text: opts.text,
-    attachments,
-  };
-
-  const sendViaHost = async (host: string, port: number, secure: boolean) => {
-    const transporter = smtpUrl
-      ? nodemailer.createTransport(smtpUrl)
-      : nodemailer.createTransport({
-          host,
-          port,
-          secure,
-          connectionTimeout: 4000,
-          greetingTimeout: 4000,
-          socketTimeout: 6000,
-          auth: {
-            user: smtpUser,
-            pass: smtpPass,
-          },
-        });
-    const sendPromise = transporter.sendMail(mailOptions);
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => {
-        try {
-          transporter.close();
-        } catch {
-          // ignore close error
-        }
-        reject(new Error(`SMTP timeout connecting to ${host}:${port}`));
-      }, 9000)
-    );
-    return Promise.race([sendPromise, timeoutPromise]);
-  };
-
-  if (!smtpUrl) {
-    const primaryProbe = await probeTcp(smtpHost, smtpPort, 2500);
-    if (!primaryProbe.reachable) {
-      const isSimplyBizHost =
-        smtpHost.toLowerCase() === 'mail.simply-biz.com' ||
-        smtpHost.toLowerCase() === 'simply-biz.com';
-
-      if (isSimplyBizHost) {
-        const [sb587, godaddy465] = await Promise.all([
-          probeTcp('mail.simply-biz.com', 587, 2500),
-          probeTcp('smtpout.secureserver.net', 465, 2500),
-        ]);
-
-        const fallbackAttempts: Array<{ host: string; port: number; secure: boolean; label: string }> =
-          [];
-        if (sb587.reachable) {
-          fallbackAttempts.push({
-            host: 'mail.simply-biz.com',
-            port: 587,
-            secure: false,
-            label: 'simply-biz.com STARTTLS',
-          });
-        }
-        if (godaddy465.reachable) {
-          fallbackAttempts.push({
-            host: 'smtpout.secureserver.net',
-            port: 465,
-            secure: true,
-            label: 'simply-biz.com GoDaddy relay',
-          });
-        }
-
-        if (fallbackAttempts.length === 0) {
-          throw new Error(
-            `Outbound SMTP ports appear blocked on this host (${smtpHost}:${smtpPort}: ${primaryProbe.detail}; mail.simply-biz.com:587: ${sb587.detail}; smtpout.secureserver.net:465: ${godaddy465.detail}). Use MAIL_RELAY_URL (https://simply-biz.com/...) or RESEND_API_KEY over HTTPS port 443.`
-          );
-        }
-
-        const errors: string[] = [`${smtpHost}:${smtpPort} (${primaryProbe.detail})`];
-        for (const attempt of fallbackAttempts) {
-          try {
-            const info = await sendViaHost(attempt.host, attempt.port, attempt.secure);
-            return {
-              delivered: true,
-              mode: 'smtp',
-              trackingCode: opts.trackingCode,
-              subject: opts.subject,
-              messageId: info.messageId,
-              attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-              message: `${opts.successPreviewLabel}${opts.pdfBuffer ? ` with ${COMPANY_PROFILE_PDF_FILENAME}` : ''} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail} via ${attempt.label}.`,
-            };
-          } catch (attemptErr) {
-            const msg = attemptErr instanceof Error ? attemptErr.message : String(attemptErr);
-            errors.push(`${attempt.host}:${attempt.port} (${msg})`);
-          }
-        }
-        throw new Error(`SMTP delivery failed: ${errors.join(' | ')}`);
-      }
-
-      throw new Error(
-        `Cannot reach SMTP server ${smtpHost}:${smtpPort} (${primaryProbe.detail}). If your host blocks outbound SMTP ports 465/587, use MAIL_RELAY_URL (https://simply-biz.com/...) or RESEND_API_KEY over HTTPS port 443.`
-      );
-    }
-  }
-
-  try {
-    const info = await sendViaHost(smtpHost, smtpPort, smtpSecure);
-    return {
-      delivered: true,
-      mode: 'smtp',
-      trackingCode: opts.trackingCode,
-      subject: opts.subject,
-      messageId: info.messageId,
-      attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-      message: `${opts.successPreviewLabel}${opts.pdfBuffer ? ` with ${COMPANY_PROFILE_PDF_FILENAME}` : ''} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail}.`,
-    };
-  } catch (primaryErr) {
-    const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
-    throw new Error(`SMTP (${smtpHost}:${smtpPort}) failed: ${primaryMsg}`);
-  }
+  return trySendViaSmtp();
 }
 
 export async function sendAdminLeadNotifications(
