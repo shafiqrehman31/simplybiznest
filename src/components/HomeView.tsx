@@ -21,7 +21,7 @@ import {
 } from '../data/defaults';
 import { downloadBookletPdf } from '../lib/downloadPdf';
 import { PACKAGE_PRICING } from '../lib/pricing';
-import { BlogPost, Jurisdiction, SiteConfig } from '../types';
+import { BlogPost, Jurisdiction, SiteConfig, ThankYouSubmission } from '../types';
 import { CostCalculatorCard } from './CostCalculatorCard';
 import { ExpressSetupType, HeroExpressForm } from './HeroExpressForm';
 import { LiveTrackerSection } from './LiveTrackerSection';
@@ -32,6 +32,7 @@ interface HomeViewProps {
   externalTrackerCode?: string | null;
   onNavigate: (slug: string) => void;
   onSelectPost: (post: BlogPost) => void;
+  onSubmissionSuccess?: (data: ThankYouSubmission) => void;
 }
 
 export function HomeView({
@@ -40,6 +41,7 @@ export function HomeView({
   externalTrackerCode,
   onNavigate,
   onSelectPost,
+  onSubmissionSuccess,
 }: HomeViewProps) {
   const [selectedSetupType, setSelectedSetupType] = useState<ExpressSetupType>('zero-visa');
   const [selectionTrigger, setSelectionTrigger] = useState<number>(0);
@@ -110,28 +112,55 @@ export function HomeView({
       const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean);
       const [, emailResult] = await Promise.all([
         downloadBookletPdf(pdfHref),
-        isEmail
-          ? fetch('/api/send-company-profile', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                email: clean,
-                zeroVisaPriceAed: config.zeroVisaPriceAed,
-                oneVisaPriceAed: config.oneVisaPriceAed,
-                mainlandPriceAed: config.mainlandPriceAed,
-                appUrl: window.location.origin,
-              }),
-            })
-              .then((r) => r.json() as Promise<{ message?: string; error?: string }>)
-              .catch(() => null)
-          : Promise.resolve(null),
+        fetch('/api/send-company-profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: isEmail ? clean : undefined,
+            phone: isEmail ? undefined : clean,
+            zeroVisaPriceAed: config.zeroVisaPriceAed,
+            oneVisaPriceAed: config.oneVisaPriceAed,
+            mainlandPriceAed: config.mainlandPriceAed,
+            appUrl: window.location.origin,
+            source: 'Pre-Footer 2026 PDF Guide Form',
+          }),
+        })
+          .then(
+            (r) =>
+              r.json() as Promise<{
+                delivered?: boolean;
+                message?: string;
+                error?: string;
+              }>
+          )
+          .catch(() => null),
       ]);
+
+      const notice =
+        emailResult?.message ||
+        (emailResult?.error
+          ? `PDF downloaded; email notification skipped (${emailResult.error}).`
+          : 'Your 2026 UAE Business Setup Guide download has started.');
+
       if (isEmail && emailResult?.message) {
         setPdfEmailNotice(emailResult.message);
       } else if (isEmail && emailResult?.error) {
         setPdfEmailNotice(`PDF downloaded; email notification skipped (${emailResult.error}).`);
       }
       setPdfSuccess(true);
+      setPdfContact('');
+
+      if (onSubmissionSuccess) {
+        onSubmissionSuccess({
+          email: isEmail ? clean : undefined,
+          phone: isEmail ? undefined : clean,
+          setupLabel: '2026 UAE Business Setup Guide & Simply Biz Company Profile',
+          emailDelivered: Boolean(isEmail && emailResult?.delivered),
+          emailNotice: notice,
+          source: 'guide',
+          submittedAt: new Date().toISOString(),
+        });
+      }
     } catch (err) {
       setPdfError(err instanceof Error ? err.message : 'Unable to download PDF guide.');
     } finally {
@@ -322,6 +351,7 @@ export function HomeView({
                   selectedSetupType={selectedSetupType}
                   selectionTrigger={selectionTrigger}
                   onTrackCode={handleTrackFromLead}
+                  onSubmissionSuccess={onSubmissionSuccess}
                 />
               </div>
             </div>
@@ -498,6 +528,7 @@ export function HomeView({
                   initialVisaCount={selectedVisas}
                   onTrackCode={handleTrackFromLead}
                   onClose={() => setShowCustomCalc(false)}
+                  onSubmissionSuccess={onSubmissionSuccess}
                 />
               </div>
             </div>

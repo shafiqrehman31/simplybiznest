@@ -20,7 +20,7 @@ import {
   PACKAGE_PRICING,
 } from '../lib/pricing';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
-import { Jurisdiction, SiteConfig } from '../types';
+import { Jurisdiction, SiteConfig, ThankYouSubmission } from '../types';
 
 export type ExpressSetupType =
   | 'zero-visa'
@@ -33,6 +33,7 @@ interface HeroExpressFormProps {
   selectedSetupType?: ExpressSetupType;
   selectionTrigger?: number;
   onTrackCode?: (code: string) => void;
+  onSubmissionSuccess?: (data: ThankYouSubmission) => void;
 }
 
 interface QuoteConfirmationState {
@@ -56,6 +57,7 @@ export function HeroExpressForm({
   selectedSetupType,
   selectionTrigger,
   onTrackCode,
+  onSubmissionSuccess,
 }: HeroExpressFormProps) {
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState('');
@@ -213,6 +215,7 @@ export function HeroExpressForm({
             oneVisaPriceAed: config.oneVisaPriceAed,
             mainlandPriceAed: config.mainlandPriceAed,
             appUrl: window.location.origin,
+            source: 'Hero Express Form',
           }),
         });
         const rawText = await res.text();
@@ -238,25 +241,47 @@ export function HeroExpressForm({
         emailNotice = `Could not reach /api/send-quote-email (${fetchErr instanceof Error ? fetchErr.message : 'network error'}).`;
       }
 
-      setConfirmation({
+      const submissionRecord: ThankYouSubmission = {
         trackingCode: code,
         fullName: cleanName,
         email: cleanEmail,
         phone: `${countryCode} ${cleanPhone}`,
-        label: activeOpt.shortName,
+        setupLabel: activeOpt.shortName,
         jurisdiction: activeOpt.jurisdiction,
         activity: activeOpt.activity,
         visaCount: activeOpt.visaCount,
-        aed: activeOpt.estimatedAed,
-        usd: estimatedUsd,
+        estimatedAed: activeOpt.estimatedAed,
+        estimatedUsd,
         year2RenewalAed: activeOpt.year2RenewalAed,
         emailDelivered,
         emailNotice,
-      });
+        source: 'hero',
+        submittedAt: new Date().toISOString(),
+      };
 
       setFullName('');
       setEmail('');
       setWhatsapp('');
+
+      if (onSubmissionSuccess) {
+        onSubmissionSuccess(submissionRecord);
+      } else {
+        setConfirmation({
+          trackingCode: code,
+          fullName: cleanName,
+          email: cleanEmail,
+          phone: `${countryCode} ${cleanPhone}`,
+          label: activeOpt.shortName,
+          jurisdiction: activeOpt.jurisdiction,
+          activity: activeOpt.activity,
+          visaCount: activeOpt.visaCount,
+          aed: activeOpt.estimatedAed,
+          usd: estimatedUsd,
+          year2RenewalAed: activeOpt.year2RenewalAed,
+          emailDelivered,
+          emailNotice,
+        });
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : 'Unable to submit your request right now. Please retry.'
@@ -566,41 +591,44 @@ export function HeroExpressForm({
               </button>
             </div>
 
-            {/* Email Header with Website Logo */}
-            <div className="px-6 py-4 bg-white border-b-2 border-[#1F65ED] flex items-center justify-between gap-4">
+            {/* Email Header with Simply Biz Logo */}
+            <div className="px-6 py-4 bg-white border-b-4 border-[#F85507] flex items-center justify-between gap-4">
               <img
-                src={config.headerLogoUrl}
-                alt={config.siteName}
+                src="/assets/aistudio/Simply-Biz-Logo-png_ca8d7e32.png"
+                alt="Simply Biz"
                 className="h-12 w-auto object-contain"
               />
               <div className="text-right">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#1F65ED]">
-                  VIP Express Desk
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#F85507]">
+                  SIMPLY-BIZ.COM · UAE ADVISORY
                 </span>
-                <span className="font-mono text-xs font-bold text-[#0C1A38]">
+                <span className="font-mono text-xs font-bold text-[#00106b]">
                   {confirmation.trackingCode}
                 </span>
               </div>
             </div>
 
             {/* Email Hero Banner */}
-            <div className="px-6 py-5 bg-[#0C1A38] text-white">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#93C5FD]">
-                Form Submitted · Application Registered
+            <div className="px-6 py-5 bg-[#00106b] text-white">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#F85507]">
+                Welcome from simply-biz.com · Application Registered
               </p>
               <h3 className="text-lg font-bold mt-1">
-                Your UAE Company Setup Cost Breakdown
+                Thank You! Your UAE Business Setup Request Is Active
               </h3>
-              <div className="mt-3 p-3.5 rounded-lg bg-[#13264F] border border-[#1F65ED] flex items-center justify-between gap-3">
+              <div className="w-20 h-[3px] bg-[#F85507] my-2.5" />
+              <div className="mt-3 p-3.5 rounded-lg bg-[#071980] border border-[#F85507] flex items-center justify-between gap-3">
                 <div>
-                  <span className="block text-[10px] uppercase tracking-wider text-[#93C5FD]">
+                  <span className="block text-[10px] uppercase tracking-wider text-[#FFD8C2]">
                     Live Tracking Reference ID
                   </span>
                   <span className="font-mono text-lg font-bold text-white">
                     {confirmation.trackingCode}
                   </span>
                 </div>
-                <span className="text-xs font-bold text-[#93C5FD]">01 · Form Submitted</span>
+                <span className="px-2.5 py-1 rounded bg-[#F85507] text-xs font-bold text-white">
+                  01 · Form Submitted
+                </span>
               </div>
             </div>
 
@@ -609,54 +637,48 @@ export function HeroExpressForm({
               <div className="border border-[#E2E8F0] rounded-lg divide-y divide-[#E2E8F0]">
                 <div className="px-4 py-2.5 flex justify-between gap-4 bg-[#F8FAFC]">
                   <span className="text-[#475569]">Applicant</span>
-                  <span className="font-bold text-[#0C1A38]">{confirmation.fullName}</span>
+                  <span className="font-bold text-[#00106b]">{confirmation.fullName}</span>
                 </div>
                 <div className="px-4 py-2.5 flex justify-between gap-4">
                   <span className="text-[#475569]">Setup Package</span>
-                  <span className="font-bold text-[#1F65ED]">{confirmation.label}</span>
+                  <span className="font-bold text-[#F85507]">{confirmation.label}</span>
                 </div>
                 <div className="px-4 py-2.5 flex justify-between gap-4 bg-[#F8FAFC]">
                   <span className="text-[#475569]">Jurisdiction &amp; Visas</span>
-                  <span className="font-medium text-[#0C1A38]">
+                  <span className="font-medium text-[#00106b]">
                     {confirmation.jurisdiction} · {confirmation.visaCount}{' '}
                     {confirmation.visaCount === 1 ? 'Visa' : 'Visas'}
                   </span>
                 </div>
                 <div className="px-4 py-2.5 flex justify-between gap-4">
                   <span className="text-[#475569]">Contact</span>
-                  <span className="font-mono text-[#0C1A38]">{confirmation.phone}</span>
+                  <span className="font-mono text-[#00106b]">{confirmation.phone}</span>
                 </div>
                 <div className="px-4 py-2.5 flex justify-between gap-4 bg-[#F8FAFC]">
                   <span className="text-[#475569]">Estimated Year 1 Total</span>
-                  <span className="font-mono font-bold text-[#0C1A38]">
+                  <span className="font-mono font-bold text-[#00106b]">
                     AED {confirmation.aed.toLocaleString()} (${confirmation.usd.toLocaleString()} USD)
                   </span>
                 </div>
                 <div className="px-4 py-2.5 flex justify-between gap-4">
                   <span className="text-[#475569]">Email Attachment</span>
-                  <span className="font-mono font-semibold text-[#1F65ED]">
-                    SimplyBizNest-Company-Profile.pdf
+                  <span className="font-mono font-semibold text-[#F85507]">
+                    Simply-Biz-Company-Profile.pdf
                   </span>
                 </div>
               </div>
             </div>
 
             {/* Branded Email Footer */}
-            <div className="px-6 py-5 bg-[#0C1A38] text-[#CBD5E1] text-xs">
-              <img
-                src={config.footerLogoUrl}
-                alt={config.siteName}
-                className="h-12 w-auto object-contain mb-3"
-              />
+            <div className="px-6 py-4 bg-[#000b4d] text-[#CBD5E1] text-xs">
               <p className="font-bold text-white">
-                simply-biz.com — UAE Company Formation &amp; Corporate Banking Desk
+                Simply Biz — www.simply-biz.com
               </p>
               <p className="mt-1">
-                info@simply-biz.com · https://simply-biz.com
+                info@simply-biz.com · +971 52 732 9994
               </p>
               <p className="mt-2 text-[11px] text-[#94A3B8]">
-                Trade licenses and visas are issued by competent UAE authorities. Corporate banking
-                approval remains subject to independent bank KYC/AML review.
+                Regal Tower, 14th Floor, 1501, Al Mustaqbal Street, Business Bay, Dubai
               </p>
             </div>
           </div>

@@ -6,17 +6,35 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HomeView } from './components/HomeView';
 import { SubPageViews } from './components/SubPageViews';
+import { ThankYouView } from './components/ThankYouView';
 import { DEFAULT_BLOG_POSTS, DEFAULT_NAV_ITEMS, DEFAULT_SITE_CONFIG } from './data/defaults';
 import {
   subscribeBlogPosts,
   subscribeNavItems,
   subscribeSiteConfig,
 } from './lib/firestoreService';
-import { BlogPost, NavMenuItem, SiteConfig } from './types';
+import { BlogPost, NavMenuItem, SiteConfig, ThankYouSubmission } from './types';
+
+const LAST_SUBMISSION_STORAGE_KEY = 'sbn_last_submission';
 
 function checkIsAdminRoute(): boolean {
   if (typeof window === 'undefined') return false;
   return window.location.hash === '#admin' || window.location.pathname === '/admin';
+}
+
+function checkIsThankYouRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.pathname === '/thank-you' || window.location.hash === '#thank-you';
+}
+
+function readStoredSubmission(): ThankYouSubmission | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(LAST_SUBMISSION_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as ThankYouSubmission) : null;
+  } catch {
+    return null;
+  }
 }
 
 export default function App() {
@@ -25,12 +43,24 @@ export default function App() {
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>(DEFAULT_BLOG_POSTS);
 
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(checkIsAdminRoute);
-  const [activeSlug, setActiveSlug] = useState<string>('home');
+  const [activeSlug, setActiveSlug] = useState<string>(() =>
+    checkIsThankYouRoute() ? 'thank-you' : 'home'
+  );
   const [selectedPost, setSelectedPost] = useState<BlogPost | null>(null);
   const [externalTrackerCode, setExternalTrackerCode] = useState<string | null>(null);
+  const [thankYouSubmission, setThankYouSubmission] = useState<ThankYouSubmission | null>(
+    readStoredSubmission
+  );
 
   useEffect(() => {
-    const syncRoute = () => setIsAdminRoute(checkIsAdminRoute());
+    const syncRoute = () => {
+      setIsAdminRoute(checkIsAdminRoute());
+      if (checkIsThankYouRoute()) {
+        setActiveSlug('thank-you');
+      } else if (window.location.pathname === '/') {
+        setActiveSlug((prev) => (prev === 'thank-you' ? 'home' : prev));
+      }
+    };
     window.addEventListener('hashchange', syncRoute);
     window.addEventListener('popstate', syncRoute);
     return () => {
@@ -62,10 +92,33 @@ export default function App() {
   const handleNavigate = (slug: string) => {
     setSelectedPost(null);
     setActiveSlug(slug);
+    if (slug !== 'thank-you' && typeof window !== 'undefined' && window.location.pathname === '/thank-you') {
+      window.history.pushState({}, '', '/');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSubmissionSuccess = (submission: ThankYouSubmission) => {
+    setThankYouSubmission(submission);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem(LAST_SUBMISSION_STORAGE_KEY, JSON.stringify(submission));
+      } catch {
+        // ignore storage quota errors
+      }
+      if (window.location.pathname !== '/thank-you') {
+        window.history.pushState({}, '', '/thank-you');
+      }
+    }
+    setSelectedPost(null);
+    setActiveSlug('thank-you');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleJumpToSection = (sectionId: string) => {
+    if (typeof window !== 'undefined' && window.location.pathname === '/thank-you') {
+      window.history.pushState({}, '', '/');
+    }
     if (activeSlug !== 'home') {
       setSelectedPost(null);
       setActiveSlug('home');
@@ -111,6 +164,17 @@ export default function App() {
                 externalTrackerCode={externalTrackerCode}
                 onNavigate={handleNavigate}
                 onSelectPost={handleSelectPost}
+                onSubmissionSuccess={handleSubmissionSuccess}
+              />
+            ) : activeSlug === 'thank-you' ? (
+              <ThankYouView
+                config={config}
+                submission={thankYouSubmission}
+                onTrackCode={(code) => {
+                  setExternalTrackerCode(code);
+                  handleJumpToSection('tracker');
+                }}
+                onBackHome={() => handleNavigate('home')}
               />
             ) : (
               <SubPageViews
@@ -121,6 +185,7 @@ export default function App() {
                 selectedPost={selectedPost}
                 onSelectPost={setSelectedPost}
                 onNavigate={handleNavigate}
+                onSubmissionSuccess={handleSubmissionSuccess}
               />
             )}
           </main>
@@ -138,6 +203,7 @@ export default function App() {
               setExternalTrackerCode(code);
               handleJumpToSection('tracker');
             }}
+            onSubmissionSuccess={handleSubmissionSuccess}
           />
         </div>
       )}

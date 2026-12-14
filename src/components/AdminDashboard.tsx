@@ -93,6 +93,7 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
     hasUser: boolean;
     hasPass: boolean;
     missingKeys?: string[];
+    leadNotificationRecipients?: string[];
   } | null>(null);
   const [emailProbes, setEmailProbes] = useState<
     Array<{ target: string; port: number; reachable: boolean; latencyMs: number; detail: string }>
@@ -1095,7 +1096,7 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
                     <input
                       type="text"
                       readOnly
-                      value={emailStatus?.from || 'SimplyBiz <info@simply-biz.com>'}
+                      value={emailStatus?.from || 'Simply Biz <info@simply-biz.com>'}
                       className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] font-mono text-xs text-[#475569]"
                     />
                   </div>
@@ -1216,6 +1217,15 @@ export function AdminDashboard({ config, onExitAdmin }: AdminDashboardProps) {
                       <span className="text-[#475569]">Credentials Loaded</span>
                       <span className="font-mono font-bold text-[#0C1A38]">
                         {emailStatus?.configured ? 'Yes' : 'Missing'}
+                      </span>
+                    </li>
+                    <li className="py-2.5 flex justify-between gap-4">
+                      <span className="text-[#475569] shrink-0">Lead Alert Recipients</span>
+                      <span className="font-mono text-[#0C1A38] text-right">
+                        {(emailStatus?.leadNotificationRecipients?.length
+                          ? emailStatus.leadNotificationRecipients
+                          : ['anasicm@gmail.com', 'shafiq.rehman31@gmail.com']
+                        ).join(', ')}
                       </span>
                     </li>
                   </ul>

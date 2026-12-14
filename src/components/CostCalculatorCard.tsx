@@ -21,7 +21,7 @@ import {
   detectCountryCodeByTimezone,
 } from '../lib/pricing';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
-import { Jurisdiction, SiteConfig } from '../types';
+import { Jurisdiction, SiteConfig, ThankYouSubmission } from '../types';
 
 interface CostCalculatorCardProps {
   config: SiteConfig;
@@ -29,6 +29,7 @@ interface CostCalculatorCardProps {
   initialVisaCount?: number;
   onTrackCode?: (code: string) => void;
   onClose?: () => void;
+  onSubmissionSuccess?: (data: ThankYouSubmission) => void;
 }
 
 export function CostCalculatorCard({
@@ -37,6 +38,7 @@ export function CostCalculatorCard({
   initialVisaCount,
   onTrackCode,
   onClose,
+  onSubmissionSuccess,
 }: CostCalculatorCardProps) {
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>(initialJurisdiction || 'Free Zone');
   const [activity, setActivity] = useState<string>(BUSINESS_ACTIVITIES[0].label);
@@ -118,7 +120,14 @@ export function CostCalculatorCard({
         estimatedUsd: breakdown.totalUsd,
         source: 'calculator',
       });
-      if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      const setupLabel = `${jurisdiction} (${visaCount} ${visaCount === 1 ? 'Visa' : 'Visas'})`;
+      const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail);
+      let emailDelivered = false;
+      let resolvedEmailNotice = hasValidEmail
+        ? `Confirmation prepared for ${cleanEmail}.`
+        : 'Lead details submitted to Simply Biz advisory desk.';
+
+      if (hasValidEmail) {
         try {
           const emailRes = await fetch('/api/send-quote-email', {
             method: 'POST',
@@ -128,7 +137,7 @@ export function CostCalculatorCard({
               fullName: cleanName,
               email: cleanEmail,
               phone: `${countryCode} ${cleanPhone}`,
-              setupLabel: `${jurisdiction} (${visaCount} ${visaCount === 1 ? 'Visa' : 'Visas'})`,
+              setupLabel,
               jurisdiction,
               activity,
               visaCount,
@@ -139,6 +148,7 @@ export function CostCalculatorCard({
               oneVisaPriceAed: config.oneVisaPriceAed,
               mainlandPriceAed: config.mainlandPriceAed,
               appUrl: window.location.origin,
+              source: 'Multi-Visa Cost Calculator',
             }),
           });
           const emailData = (await emailRes.json().catch(() => ({}))) as {
@@ -146,27 +156,64 @@ export function CostCalculatorCard({
             message?: string;
             error?: string;
           };
-          if (emailRes.ok && emailData.delivered !== false && !emailData.error) {
-            setEmailNotice(
-              emailData.message ||
-                `Confirmation email with SimplyBizNest Company Profile PDF sent to ${cleanEmail}.`,
-            );
-          } else {
-            setEmailNotice(
-              emailData.message ||
-                emailData.error ||
-                `Tracking ID saved. Email delivery could not complete right now.`,
-            );
+          emailDelivered = Boolean(emailRes.ok && emailData.delivered !== false && !emailData.error);
+          if (emailData.message) {
+            resolvedEmailNotice = emailData.message;
+          } else if (emailData.error) {
+            resolvedEmailNotice = emailData.error;
           }
         } catch {
-          setEmailNotice(`Tracking ID saved. Email delivery could not complete right now.`);
+          resolvedEmailNotice = `Tracking ID saved. Email delivery could not complete right now.`;
         }
+      } else {
+        await fetch('/api/notify-lead', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            trackingCode: code,
+            fullName: cleanName,
+            email: '',
+            phone: `${countryCode} ${cleanPhone}`,
+            setupLabel,
+            jurisdiction,
+            activity,
+            visaCount,
+            estimatedAed: breakdown.totalAed,
+            estimatedUsd: breakdown.totalUsd,
+            appUrl: window.location.origin,
+            source: 'Multi-Visa Cost Calculator',
+          }),
+        }).catch(() => {});
       }
-      setCreatedCode(code);
+
       setShowLeadModal(false);
       setFullName('');
       setWhatsapp('');
       setEmail('');
+
+      if (onSubmissionSuccess) {
+        if (onClose) onClose();
+        onSubmissionSuccess({
+          trackingCode: code,
+          fullName: cleanName,
+          email: hasValidEmail ? cleanEmail : undefined,
+          phone: `${countryCode} ${cleanPhone}`,
+          setupLabel,
+          jurisdiction,
+          activity,
+          visaCount,
+          estimatedAed: breakdown.totalAed,
+          estimatedUsd: breakdown.totalUsd,
+          year2RenewalAed: breakdown.year2RenewalAed,
+          emailDelivered,
+          emailNotice: resolvedEmailNotice,
+          source: 'calculator',
+          submittedAt: new Date().toISOString(),
+        });
+      } else {
+        setEmailNotice(resolvedEmailNotice);
+        setCreatedCode(code);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not save your quote. Please retry.');
     } finally {

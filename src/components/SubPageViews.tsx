@@ -8,7 +8,7 @@ import {
   WORKSPACE_RATE_SCHEDULE,
 } from '../data/defaults';
 import { downloadBookletPdf } from '../lib/downloadPdf';
-import { BlogPost, NavMenuItem, SiteConfig } from '../types';
+import { BlogPost, NavMenuItem, SiteConfig, ThankYouSubmission } from '../types';
 import { CostCalculatorCard } from './CostCalculatorCard';
 
 interface SubPageViewsProps {
@@ -19,6 +19,7 @@ interface SubPageViewsProps {
   selectedPost: BlogPost | null;
   onSelectPost: (post: BlogPost | null) => void;
   onNavigate: (slug: string) => void;
+  onSubmissionSuccess?: (data: ThankYouSubmission) => void;
 }
 
 export function SubPageViews({
@@ -29,6 +30,7 @@ export function SubPageViews({
   selectedPost,
   onSelectPost,
   onNavigate,
+  onSubmissionSuccess,
 }: SubPageViewsProps) {
   const [guideCategory, setGuideCategory] = useState<string>('All');
   const [pdfDownloading, setPdfDownloading] = useState(false);
@@ -226,7 +228,12 @@ export function SubPageViews({
               </div>
             </div>
             <div className="lg:col-span-5">
-              <CostCalculatorCard config={config} initialJurisdiction="Free Zone" initialVisaCount={0} />
+              <CostCalculatorCard
+                config={config}
+                initialJurisdiction="Free Zone"
+                initialVisaCount={0}
+                onSubmissionSuccess={onSubmissionSuccess}
+              />
             </div>
           </div>
 
@@ -333,7 +340,12 @@ export function SubPageViews({
               </ul>
             </div>
             <div className="lg:col-span-5">
-              <CostCalculatorCard config={config} initialJurisdiction="Mainland" initialVisaCount={1} />
+              <CostCalculatorCard
+                config={config}
+                initialJurisdiction="Mainland"
+                initialVisaCount={1}
+                onSubmissionSuccess={onSubmissionSuccess}
+              />
             </div>
           </div>
         </div>

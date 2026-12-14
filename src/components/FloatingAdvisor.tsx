@@ -18,11 +18,12 @@ import {
   detectCountryCodeByTimezone,
 } from '../lib/pricing';
 import { buildWhatsAppUrl, formatWhatsAppDisplay } from '../lib/whatsapp';
-import { ChatMessage, Jurisdiction, SiteConfig } from '../types';
+import { ChatMessage, Jurisdiction, SiteConfig, ThankYouSubmission } from '../types';
 
 interface FloatingAdvisorProps {
   config: SiteConfig;
   onTrackCode?: (code: string) => void;
+  onSubmissionSuccess?: (data: ThankYouSubmission) => void;
 }
 
 const QUICK_PROMPTS = [
@@ -86,7 +87,11 @@ function FormattedMessageText({ text, isUser }: { text: string; isUser: boolean 
   );
 }
 
-export function FloatingAdvisor({ config, onTrackCode }: FloatingAdvisorProps) {
+export function FloatingAdvisor({
+  config,
+  onTrackCode,
+  onSubmissionSuccess,
+}: FloatingAdvisorProps) {
   const whatsappDisplay = formatWhatsAppDisplay(config.whatsappNumber);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -254,33 +259,76 @@ export function FloatingAdvisor({ config, onTrackCode }: FloatingAdvisorProps) {
         source: 'whatsapp-chatbot',
       });
 
-      fetch('/api/send-quote-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          trackingCode: code,
-          fullName: cleanName,
-          email: cleanEmail,
-          phone: `${leadCode} ${cleanPhone}`,
-          setupLabel: `${intakeJurisdiction} (${intakeVisaCount} ${intakeVisaCount === 1 ? 'Visa' : 'Visas'})`,
-          jurisdiction: intakeJurisdiction,
-          activity: intakeActivity,
-          visaCount: intakeVisaCount,
-          estimatedAed: breakdown.totalAed,
-          estimatedUsd: breakdown.totalUsd,
-          year2RenewalAed: breakdown.year2RenewalAed,
-          zeroVisaPriceAed: config.zeroVisaPriceAed,
-          oneVisaPriceAed: config.oneVisaPriceAed,
-          mainlandPriceAed: config.mainlandPriceAed,
-          appUrl: window.location.origin,
-        }),
-      }).catch(() => {});
+      const setupLabel = `${intakeJurisdiction} (${intakeVisaCount} ${intakeVisaCount === 1 ? 'Visa' : 'Visas'})`;
+      let emailDelivered = false;
+      let emailNotice = `Confirmation & Simply Biz Profile prepared for ${cleanEmail}.`;
+
+      try {
+        const res = await fetch('/api/send-quote-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            trackingCode: code,
+            fullName: cleanName,
+            email: cleanEmail,
+            phone: `${leadCode} ${cleanPhone}`,
+            setupLabel,
+            jurisdiction: intakeJurisdiction,
+            activity: intakeActivity,
+            visaCount: intakeVisaCount,
+            estimatedAed: breakdown.totalAed,
+            estimatedUsd: breakdown.totalUsd,
+            year2RenewalAed: breakdown.year2RenewalAed,
+            zeroVisaPriceAed: config.zeroVisaPriceAed,
+            oneVisaPriceAed: config.oneVisaPriceAed,
+            mainlandPriceAed: config.mainlandPriceAed,
+            appUrl: window.location.origin,
+            source: 'AI Setup Chatbot',
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          delivered?: boolean;
+          message?: string;
+          error?: string;
+        };
+        emailDelivered = Boolean(res.ok && data.delivered !== false && !data.error);
+        if (data.message) {
+          emailNotice = data.message;
+        } else if (data.error) {
+          emailNotice = data.error;
+        }
+      } catch {
+        // fallback notice preserved
+      }
 
       setStagedTracking(code);
       setShowIntakeForm(false);
       setLeadName('');
       setLeadEmail('');
       setLeadPhone('');
+
+      if (onSubmissionSuccess) {
+        setOpen(false);
+        onSubmissionSuccess({
+          trackingCode: code,
+          fullName: cleanName,
+          email: cleanEmail,
+          phone: `${leadCode} ${cleanPhone}`,
+          setupLabel,
+          jurisdiction: intakeJurisdiction,
+          activity: intakeActivity,
+          visaCount: intakeVisaCount,
+          estimatedAed: breakdown.totalAed,
+          estimatedUsd: breakdown.totalUsd,
+          year2RenewalAed: breakdown.year2RenewalAed,
+          emailDelivered,
+          emailNotice,
+          source: 'chatbot',
+          submittedAt: new Date().toISOString(),
+        });
+        return;
+      }
+
       setMessages((prev) => [
         ...prev,
         {

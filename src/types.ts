@@ -132,3 +132,22 @@ export interface ChatMessage {
     visaCount: number;
   };
 }
+
+export interface ThankYouSubmission {
+  trackingCode?: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  setupLabel: string;
+  jurisdiction?: Jurisdiction;
+  activity?: string;
+  visaCount?: number;
+  estimatedAed?: number;
+  estimatedUsd?: number;
+  year2RenewalAed?: number;
+  emailDelivered: boolean;
+  emailNotice: string;
+  source: 'hero' | 'calculator' | 'chatbot' | 'guide';
+  submittedAt: string;
+}
+

@@ -7,8 +7,10 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { generateProposalBookletPdf } from './server/booklet.ts';
 import {
+  COMPANY_PROFILE_PDF_FILENAME,
   diagnoseEmailConnectivity,
   getEmailConfigSummary,
+  sendAdminLeadNotifications,
   sendCompanyProfileEmail,
   sendQuoteConfirmationEmail,
 } from './server/email.ts';
@@ -464,6 +466,8 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       ? Math.max(1000, Math.min(500000, Number(req.body.mainlandPriceAed)))
       : 10999;
     const appUrl = typeof req.body?.appUrl === 'string' ? req.body.appUrl.trim() : undefined;
+    const source =
+      typeof req.body?.source === 'string' ? req.body.source.trim().slice(0, 80) : undefined;
 
     if (!/^SBN-[A-Z0-9]{6,10}$/.test(trackingCode) || !fullName) {
       res.status(400).json({ error: 'Valid trackingCode and fullName are required.' });
@@ -491,6 +495,7 @@ When the user mentions setting up a company, business activity, visas, or Free Z
         oneVisaPriceAed,
         mainlandPriceAed,
         appUrl,
+        source,
       });
       res.json(result);
     } catch (error) {
@@ -499,15 +504,16 @@ When the user mentions setting up a company, business activity, visas, or Free Z
         delivered: false,
         mode: 'error',
         trackingCode,
-        attachmentFilename: 'SimplyBizNest-Company-Profile.pdf',
+        attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
         error: error instanceof Error ? error.message : 'Unable to send confirmation email.',
       });
     }
   });
 
-  // 4b. Send Company Profile PDF directly by Email (/api/send-company-profile)
+  // 4b. Send Simply Biz Company Profile PDF & Lead Alert (/api/send-company-profile)
   app.post('/api/send-company-profile', async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().slice(0, 160) : '';
+    const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim().slice(0, 40) : '';
     const zeroVisaPriceAed = Number(req.body?.zeroVisaPriceAed)
       ? Math.max(1000, Math.min(500000, Number(req.body.zeroVisaPriceAed)))
       : 5999;
@@ -518,19 +524,25 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       ? Math.max(1000, Math.min(500000, Number(req.body.mainlandPriceAed)))
       : 10999;
     const appUrl = typeof req.body?.appUrl === 'string' ? req.body.appUrl.trim() : undefined;
+    const source =
+      typeof req.body?.source === 'string' ? req.body.source.trim().slice(0, 80) : undefined;
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      res.status(400).json({ error: 'Valid email address is required.' });
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+    const validPhone = phone.replace(/[^0-9]/g, '').length >= 6;
+    if (!validEmail && !validPhone) {
+      res.status(400).json({ error: 'Valid email address or phone number is required.' });
       return;
     }
 
     try {
       const result = await sendCompanyProfileEmail({
-        email,
+        email: validEmail ? email : undefined,
+        phone: validPhone ? phone : undefined,
         zeroVisaPriceAed,
         oneVisaPriceAed,
         mainlandPriceAed,
         appUrl,
+        source,
       });
       res.json(result);
     } catch (error) {
@@ -538,8 +550,62 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       res.status(200).json({
         delivered: false,
         mode: 'error',
-        attachmentFilename: 'SimplyBizNest-Company-Profile.pdf',
+        attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
         error: error instanceof Error ? error.message : 'Unable to send company profile email.',
+      });
+    }
+  });
+
+  // 4c. Notify Simply Biz Team Leads When User Skips Client Email (/api/notify-lead)
+  app.post('/api/notify-lead', async (req: Request, res: Response) => {
+    const trackingCode =
+      typeof req.body?.trackingCode === 'string'
+        ? req.body.trackingCode.trim().toUpperCase()
+        : 'SBN-LEAD';
+    const fullName =
+      typeof req.body?.fullName === 'string' ? req.body.fullName.trim().slice(0, 120) : 'Prospect';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().slice(0, 160) : '';
+    const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim().slice(0, 40) : '';
+    const setupLabel =
+      typeof req.body?.setupLabel === 'string'
+        ? req.body.setupLabel.trim().slice(0, 140)
+        : 'UAE Company Formation';
+    const jurisdiction = req.body?.jurisdiction === 'Mainland' ? 'Mainland' : 'Free Zone';
+    const activity =
+      typeof req.body?.activity === 'string'
+        ? req.body.activity.trim().slice(0, 140)
+        : 'Management & Strategy Consultancy';
+    const visaCount = Math.max(0, Math.min(10, Math.round(Number(req.body?.visaCount ?? 0))));
+    const estimatedAed = Number(req.body?.estimatedAed ?? 0) || undefined;
+    const estimatedUsd = Number(req.body?.estimatedUsd ?? 0) || undefined;
+    const source =
+      typeof req.body?.source === 'string' ? req.body.source.trim().slice(0, 80) : undefined;
+    const appUrl = typeof req.body?.appUrl === 'string' ? req.body.appUrl.trim() : undefined;
+
+    try {
+      const result = await sendAdminLeadNotifications({
+        trackingCode,
+        fullName,
+        email,
+        phone,
+        setupLabel,
+        jurisdiction,
+        activity,
+        visaCount,
+        estimatedAed,
+        estimatedUsd,
+        source,
+        appUrl,
+      });
+      res.json({
+        delivered: result.adminNotified.length > 0,
+        ...result,
+      });
+    } catch (error) {
+      res.status(200).json({
+        delivered: false,
+        adminNotified: [],
+        error: error instanceof Error ? error.message : 'Unable to send lead alert.',
       });
     }
   });
@@ -599,7 +665,7 @@ When the user mentions setting up a company, business activity, visas, or Free Z
         trackingCode,
         fullName,
         email: toEmail,
-        phone: '+971 50 000 0000',
+        phone: '+971 52 732 9994',
         setupLabel: 'Freezone (1-Visa Resident) — Admin Test',
         jurisdiction: 'Free Zone',
         activity: 'Management & Strategy Consultancy',
@@ -608,6 +674,7 @@ When the user mentions setting up a company, business activity, visas, or Free Z
         estimatedUsd: 2859,
         year2RenewalAed: 9900,
         appUrl,
+        source: 'Admin Test Sender',
       });
       res.json(result);
     } catch (error) {
@@ -616,7 +683,7 @@ When the user mentions setting up a company, business activity, visas, or Free Z
         delivered: false,
         mode: 'error',
         trackingCode,
-        attachmentFilename: 'SimplyBizNest-Company-Profile.pdf',
+        attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
         error: error instanceof Error ? error.message : 'Test email delivery failed.',
       });
     }
