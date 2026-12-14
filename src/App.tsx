@@ -170,10 +170,6 @@ export default function App() {
               <ThankYouView
                 config={config}
                 submission={thankYouSubmission}
-                onTrackCode={(code) => {
-                  setExternalTrackerCode(code);
-                  handleJumpToSection('tracker');
-                }}
                 onBackHome={() => handleNavigate('home')}
               />
             ) : (
