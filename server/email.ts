@@ -969,6 +969,8 @@ async function dispatchSingleEmail(opts: {
     };
   }
 
+  const hasSmtp = Boolean(smtpUrl || (smtpHost && smtpUser && smtpPass));
+
   // Option 1: HTTPS Email Delivery via Resend (sending from @simply-biz.com)
   if (resendKey) {
     const resendPayload: Record<string, unknown> = {
@@ -1002,21 +1004,31 @@ async function dispatchSingleEmail(opts: {
       id?: string;
       message?: string;
     };
-    if (!resendRes.ok) {
-      throw new Error(resendJson.message || `Resend email API failed (HTTP ${resendRes.status})`);
+    if (resendRes.ok) {
+      return {
+        delivered: true,
+        mode: 'resend',
+        trackingCode: opts.trackingCode,
+        subject: opts.subject,
+        messageId: resendJson.id,
+        attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
+        message: `${opts.successPreviewLabel}${opts.pdfBuffer ? ` with ${COMPANY_PROFILE_PDF_FILENAME}` : ''} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail}.`,
+      };
     }
-    return {
-      delivered: true,
-      mode: 'resend',
-      trackingCode: opts.trackingCode,
-      subject: opts.subject,
-      messageId: resendJson.id,
-      attachmentFilename: COMPANY_PROFILE_PDF_FILENAME,
-      message: `${opts.successPreviewLabel}${opts.pdfBuffer ? ` with ${COMPANY_PROFILE_PDF_FILENAME}` : ''} sent from ${SIMPLYBIZ_ORIGIN} to ${opts.toEmail}.`,
-    };
+
+    const resendErrMsg =
+      resendJson.message || `Resend email API failed (HTTP ${resendRes.status})`;
+
+    if (!hasSmtp) {
+      const domainHint = /not authorized|domain/i.test(resendErrMsg)
+        ? ' In Resend, verify simply-biz.com under Domains and generate an API key with "All domains" or "simply-biz.com" permission — or remove RESEND_API_KEY and configure SMTP / MAIL_RELAY_URL.'
+        : '';
+      throw new Error(`${resendErrMsg}.${domainHint}`.replace(/\.\./g, '.'));
+    }
+
+    console.warn(`Resend failed (${resendErrMsg}); falling back to configured SMTP.`);
   }
 
-  const hasSmtp = Boolean(smtpUrl || (smtpHost && smtpUser && smtpPass));
   if (!hasSmtp) {
     const missingDesc = missingKeys.length > 0 ? ` (missing: ${missingKeys.join(', ')})` : '';
     const legacyNote = legacySenderDisabled
