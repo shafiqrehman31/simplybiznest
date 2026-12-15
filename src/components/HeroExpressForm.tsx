@@ -677,14 +677,14 @@ export function HeroExpressForm({
             </div>
 
             {/* Branded Email Footer */}
-            <div className="px-6 py-4 bg-[#000b4d] text-[#CBD5E1] text-xs">
+            <div className="px-6 py-4 bg-[#000b4d] text-white text-xs">
               <p className="font-bold text-white">
                 Simply Biz — www.simply-biz.com
               </p>
-              <p className="mt-1">
+              <p className="mt-1 text-white">
                 info@simply-biz.com · +971 52 732 9994
               </p>
-              <p className="mt-2 text-[11px] text-[#94A3B8]">
+              <p className="mt-2 text-[11px] text-white">
                 Regal Tower, 14th Floor, 1501, Al Mustaqbal Street, Business Bay, Dubai
               </p>
             </div>

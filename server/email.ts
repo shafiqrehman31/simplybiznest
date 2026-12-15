@@ -593,8 +593,25 @@ function renderSimplyBizEmailShell(opts: {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
     <title>${escapeHtml(opts.title)}</title>
+    <style type="text/css">
+      a[x-apple-data-detectors],
+      u + #body a,
+      #MessageViewBody a {
+        color: inherit !important;
+        text-decoration: none !important;
+        font-size: inherit !important;
+        font-family: inherit !important;
+        font-weight: inherit !important;
+        line-height: inherit !important;
+      }
+      .footer-white-link,
+      .footer-white-link a {
+        color: #FFFFFF !important;
+        text-decoration: none !important;
+      }
+    </style>
   </head>
-  <body style="margin:0;padding:0;background-color:#F1F5F9;font-family:Arial,Helvetica,sans-serif;color:#1E293B;">
+  <body id="body" style="margin:0;padding:0;background-color:#F1F5F9;font-family:Arial,Helvetica,sans-serif;color:#1E293B;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F1F5F9;padding:24px 12px;">
       <tr>
         <td align="center">
@@ -664,19 +681,19 @@ function renderSimplyBizEmailShell(opts: {
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:12px;line-height:1.6;color:#FFFFFF;">
                   <tr>
                     <td style="padding:3px 0;width:88px;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Telephone:</td>
-                    <td style="padding:3px 0;color:#FFFFFF;"><a href="tel:+${SIMPLYBIZ_PHONE_DIGITS}" style="color:#FFFFFF;text-decoration:none;">${SIMPLYBIZ_PHONE_DISPLAY}</a></td>
+                    <td class="footer-white-link" style="padding:3px 0;color:#FFFFFF;"><a href="tel:+${SIMPLYBIZ_PHONE_DIGITS}" style="color:#FFFFFF !important;text-decoration:none !important;">${SIMPLYBIZ_PHONE_DISPLAY}</a></td>
                   </tr>
                   <tr>
                     <td style="padding:3px 0;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Email:</td>
-                    <td style="padding:3px 0;color:#FFFFFF;"><a href="mailto:${escapeHtml(opts.senderEmail)}" style="color:#FFFFFF;text-decoration:none;">${escapeHtml(opts.senderEmail)}</a></td>
+                    <td class="footer-white-link" style="padding:3px 0;color:#FFFFFF;"><a href="mailto:${escapeHtml(opts.senderEmail)}" style="color:#FFFFFF !important;text-decoration:none !important;">${escapeHtml(opts.senderEmail)}</a></td>
                   </tr>
                   <tr>
                     <td style="padding:3px 0;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Website:</td>
-                    <td style="padding:3px 0;color:#FFFFFF;"><a href="${SIMPLYBIZ_ORIGIN}" style="color:#FFFFFF;text-decoration:none;">${SIMPLYBIZ_WEBSITE_DISPLAY}</a></td>
+                    <td class="footer-white-link" style="padding:3px 0;color:#FFFFFF;"><a href="${SIMPLYBIZ_ORIGIN}" style="color:#FFFFFF !important;text-decoration:none !important;">${SIMPLYBIZ_WEBSITE_DISPLAY}</a></td>
                   </tr>
                   <tr>
                     <td style="padding:3px 0;vertical-align:top;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Address:</td>
-                    <td style="padding:3px 0;color:#FFFFFF;"><span style="color:#FFFFFF;text-decoration:none;">${SIMPLYBIZ_ADDRESS}</span></td>
+                    <td class="footer-white-link" style="padding:3px 0;color:#FFFFFF;"><a href="${SIMPLYBIZ_ORIGIN}" style="color:#FFFFFF !important;text-decoration:none !important;">${SIMPLYBIZ_ADDRESS}</a></td>
                   </tr>
                 </table>
               </td>
