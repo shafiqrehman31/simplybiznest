@@ -496,10 +496,10 @@ function getSimplyBizLogoAsset(): {
   try {
     const buffer = fs.readFileSync(resolved.absPath);
     const { mime, ext } = detectImageMimeType(buffer);
-    let displayWidth = 176;
-    let displayHeight = 52;
+    let displayWidth = 160;
+    let displayHeight = 48;
 
-    // Read PNG IHDR intrinsic dimensions so square vs horizontal logos never distort
+    // Read PNG IHDR intrinsic dimensions and avoid upscaling so the logo never renders blurry
     if (
       mime === 'image/png' &&
       buffer.length >= 24 &&
@@ -510,11 +510,17 @@ function getSimplyBizLogoAsset(): {
       if (natW > 0 && natH > 0) {
         const ratio = natW / natH;
         if (ratio <= 1.35) {
-          displayHeight = 92;
-          displayWidth = Math.round(92 * ratio);
+          displayHeight = Math.min(natH, 80);
+          displayWidth = Math.round(displayHeight * ratio);
         } else {
-          displayHeight = 48;
-          displayWidth = Math.min(220, Math.max(100, Math.round(48 * ratio)));
+          const maxW = Math.min(natW, 190);
+          const maxH = Math.min(natH, 54);
+          displayWidth = maxW;
+          displayHeight = Math.round(displayWidth / ratio);
+          if (displayHeight > maxH) {
+            displayHeight = maxH;
+            displayWidth = Math.round(displayHeight * ratio);
+          }
         }
       }
     }
@@ -585,6 +591,7 @@ function renderSimplyBizEmailShell(opts: {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
     <title>${escapeHtml(opts.title)}</title>
   </head>
   <body style="margin:0;padding:0;background-color:#F1F5F9;font-family:Arial,Helvetica,sans-serif;color:#1E293B;">
@@ -592,22 +599,12 @@ function renderSimplyBizEmailShell(opts: {
       <tr>
         <td align="center">
           <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #DCE3F0;border-radius:12px;overflow:hidden;">
-            <!-- Crisp White Header with Prominent Simply Biz Logo -->
+            <!-- Crisp White Header with Simply Biz Logo -->
             <tr>
-              <td style="background-color:#FFFFFF;padding:12px 28px;border-bottom:4px solid ${SIMPLYBIZ_ORANGE};">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-                  <tr>
-                    <td align="left" valign="middle" style="padding:0;">
-                      <a href="${SIMPLYBIZ_ORIGIN}" style="text-decoration:none;border:0;display:inline-block;">
-                        <img src="${opts.logoSrc}" alt="Simply Biz" width="${logoW}" height="${logoH}" style="display:block;width:${logoW}px;height:${logoH}px;border:0;" />
-                      </a>
-                    </td>
-                    <td align="right" valign="middle">
-                      <span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${SIMPLYBIZ_ORANGE};">${escapeHtml(opts.headerRightTag)}</span><br />
-                      <span style="display:inline-block;margin-top:3px;font-family:Consolas,'Courier New',monospace;font-size:13px;font-weight:700;color:${SIMPLYBIZ_NAVY};">${escapeHtml(opts.headerRightRef)}</span>
-                    </td>
-                  </tr>
-                </table>
+              <td align="left" style="background-color:#FFFFFF;padding:14px 28px;border-bottom:3px solid ${SIMPLYBIZ_ORANGE};">
+                <a href="${SIMPLYBIZ_ORIGIN}" style="text-decoration:none;border:0;display:inline-block;">
+                  <img src="${opts.logoSrc}" alt="Simply Biz" width="${logoW}" height="${logoH}" style="display:block;width:${logoW}px;height:${logoH}px;max-width:100%;border:0;outline:none;text-decoration:none;" />
+                </a>
               </td>
             </tr>
 
@@ -620,7 +617,7 @@ function renderSimplyBizEmailShell(opts: {
                 <h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:800;color:${SIMPLYBIZ_NAVY};">
                   ${escapeHtml(opts.heroTitle)}
                 </h1>
-                <div style="width:64px;height:3px;background-color:${SIMPLYBIZ_ORANGE};margin:12px 0 14px 0;"></div>
+                <div style="width:56px;height:3px;background-color:${SIMPLYBIZ_ORANGE};margin:12px 0 14px 0;"></div>
                 <p style="margin:0;font-size:15px;line-height:1.65;color:#1E293B;">
                   ${opts.heroLeadHtml}
                 </p>
@@ -637,7 +634,7 @@ function renderSimplyBizEmailShell(opts: {
 
             <!-- Signature Simply Biz #F85507 Orange CTA Band -->
             <tr>
-              <td style="background-color:${SIMPLYBIZ_ORANGE};padding:16px 28px;color:#FFFFFF;">
+              <td style="background-color:${SIMPLYBIZ_ORANGE};padding:18px 28px;color:#FFFFFF;">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
                     <td align="left" valign="middle">
@@ -660,26 +657,26 @@ function renderSimplyBizEmailShell(opts: {
 
             <!-- Compact Deep Navy #000b4d Footer -->
             <tr>
-              <td style="background-color:${SIMPLYBIZ_NAVY_DEEP};padding:20px 28px;color:#CBD5E1;">
-                <p style="margin:0 0 8px 0;font-size:13px;font-weight:700;color:#FFFFFF;">
+              <td style="background-color:${SIMPLYBIZ_NAVY_DEEP};padding:22px 28px;color:#FFFFFF;">
+                <p style="margin:0 0 10px 0;font-size:13px;font-weight:700;color:#FFFFFF;">
                   Simply Biz — UAE Business Setup &amp; Corporate Services
                 </p>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:12px;line-height:1.55;color:#E2E8F0;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:12px;line-height:1.6;color:#FFFFFF;">
                   <tr>
-                    <td style="padding:2px 0;width:88px;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Telephone:</td>
-                    <td style="padding:2px 0;">${SIMPLYBIZ_PHONE_DISPLAY}</td>
+                    <td style="padding:3px 0;width:88px;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Telephone:</td>
+                    <td style="padding:3px 0;color:#FFFFFF;"><a href="tel:+${SIMPLYBIZ_PHONE_DIGITS}" style="color:#FFFFFF;text-decoration:none;">${SIMPLYBIZ_PHONE_DISPLAY}</a></td>
                   </tr>
                   <tr>
-                    <td style="padding:2px 0;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Email:</td>
-                    <td style="padding:2px 0;"><a href="mailto:${escapeHtml(opts.senderEmail)}" style="color:#FFFFFF;text-decoration:none;">${escapeHtml(opts.senderEmail)}</a></td>
+                    <td style="padding:3px 0;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Email:</td>
+                    <td style="padding:3px 0;color:#FFFFFF;"><a href="mailto:${escapeHtml(opts.senderEmail)}" style="color:#FFFFFF;text-decoration:none;">${escapeHtml(opts.senderEmail)}</a></td>
                   </tr>
                   <tr>
-                    <td style="padding:2px 0;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Website:</td>
-                    <td style="padding:2px 0;"><a href="${SIMPLYBIZ_ORIGIN}" style="color:#FFFFFF;text-decoration:none;">${SIMPLYBIZ_WEBSITE_DISPLAY}</a></td>
+                    <td style="padding:3px 0;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Website:</td>
+                    <td style="padding:3px 0;color:#FFFFFF;"><a href="${SIMPLYBIZ_ORIGIN}" style="color:#FFFFFF;text-decoration:none;">${SIMPLYBIZ_WEBSITE_DISPLAY}</a></td>
                   </tr>
                   <tr>
-                    <td style="padding:2px 0;vertical-align:top;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Address:</td>
-                    <td style="padding:2px 0;">${SIMPLYBIZ_ADDRESS}</td>
+                    <td style="padding:3px 0;vertical-align:top;color:${SIMPLYBIZ_ORANGE};font-weight:700;">Address:</td>
+                    <td style="padding:3px 0;color:#FFFFFF;"><span style="color:#FFFFFF;text-decoration:none;">${SIMPLYBIZ_ADDRESS}</span></td>
                   </tr>
                 </table>
               </td>
@@ -725,54 +722,43 @@ export function buildQuoteEmailTemplate(
           <span style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#475569;font-weight:700;">Reference ID</span>
           <span style="display:block;margin-top:2px;font-family:Consolas,'Courier New',monospace;font-size:18px;font-weight:800;color:${SIMPLYBIZ_NAVY};letter-spacing:0.04em;">${safeTracking}</span>
         </td>
-        <td align="right" valign="middle" style="padding:12px 16px;">
-          <span style="display:inline-block;background-color:${SIMPLYBIZ_ORANGE};color:#FFFFFF;font-size:11px;font-weight:700;padding:7px 12px;border-radius:4px;white-space:nowrap;">
-            Company Profile PDF Attached
-          </span>
-        </td>
       </tr>
     </table>`;
 
   const bodyHtml = `
-    <h2 style="margin:0 0 12px 0;font-size:15px;font-weight:800;color:${SIMPLYBIZ_NAVY};text-transform:uppercase;letter-spacing:0.04em;">
+    <h2 style="margin:0 0 12px 0;font-size:14px;font-weight:800;color:${SIMPLYBIZ_NAVY};text-transform:uppercase;letter-spacing:0.05em;">
       Your Submitted Query
     </h2>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #DCE3F0;border-radius:8px;border-collapse:collapse;">
       <tr style="background-color:#F8FAFC;">
-        <td style="padding:10px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;width:40%;">Name</td>
-        <td style="padding:10px 14px;font-size:13px;font-weight:700;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safeName}</td>
+        <td style="padding:11px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;width:40%;">Name</td>
+        <td style="padding:11px 14px;font-size:13px;font-weight:700;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safeName}</td>
       </tr>
       <tr>
-        <td style="padding:10px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Email</td>
-        <td style="padding:10px 14px;font-size:13px;font-weight:600;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safeEmail}</td>
+        <td style="padding:11px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Email</td>
+        <td style="padding:11px 14px;font-size:13px;font-weight:600;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safeEmail}</td>
       </tr>
       <tr style="background-color:#F8FAFC;">
-        <td style="padding:10px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Phone / WhatsApp</td>
-        <td style="padding:10px 14px;font-size:13px;font-family:Consolas,'Courier New',monospace;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safePhone}</td>
+        <td style="padding:11px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Phone / WhatsApp</td>
+        <td style="padding:11px 14px;font-size:13px;font-family:Consolas,'Courier New',monospace;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safePhone}</td>
       </tr>
       <tr>
-        <td style="padding:10px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Setup Package</td>
-        <td style="padding:10px 14px;font-size:13px;font-weight:700;color:${SIMPLYBIZ_ORANGE};border-bottom:1px solid #E2E8F0;">${safeSetup}</td>
+        <td style="padding:11px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Setup Package</td>
+        <td style="padding:11px 14px;font-size:13px;font-weight:700;color:${SIMPLYBIZ_ORANGE};border-bottom:1px solid #E2E8F0;">${safeSetup}</td>
       </tr>
       <tr style="background-color:#F8FAFC;">
-        <td style="padding:10px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Jurisdiction &amp; Visas</td>
-        <td style="padding:10px 14px;font-size:13px;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safeJurisdiction} · ${escapeHtml(visaText)}</td>
+        <td style="padding:11px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Jurisdiction &amp; Visas</td>
+        <td style="padding:11px 14px;font-size:13px;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safeJurisdiction} · ${escapeHtml(visaText)}</td>
       </tr>
       <tr>
-        <td style="padding:10px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Business Activity</td>
-        <td style="padding:10px 14px;font-size:13px;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safeActivity}</td>
+        <td style="padding:11px 14px;font-size:13px;color:#475569;border-bottom:1px solid #E2E8F0;">Business Activity</td>
+        <td style="padding:11px 14px;font-size:13px;color:${SIMPLYBIZ_NAVY};border-bottom:1px solid #E2E8F0;">${safeActivity}</td>
       </tr>
       <tr style="background-color:#F8FAFC;">
-        <td style="padding:10px 14px;font-size:13px;color:#475569;">Estimated Total</td>
-        <td style="padding:10px 14px;font-size:14px;font-family:Consolas,'Courier New',monospace;font-weight:700;color:${SIMPLYBIZ_NAVY};">${safeAed} <span style="font-weight:400;color:#475569;">(${safeUsd})</span></td>
+        <td style="padding:11px 14px;font-size:13px;color:#475569;">Estimated Total</td>
+        <td style="padding:11px 14px;font-size:14px;font-family:Consolas,'Courier New',monospace;font-weight:700;color:${SIMPLYBIZ_NAVY};">${safeAed} <span style="font-weight:400;color:#475569;">(${safeUsd})</span></td>
       </tr>
     </table>
-
-    <div style="margin-top:16px;padding:12px 16px;background-color:#FFF7ED;border-left:4px solid ${SIMPLYBIZ_ORANGE};border-radius:6px;">
-      <p style="margin:0;font-size:13px;line-height:1.5;color:#1E293B;">
-        <strong style="color:${SIMPLYBIZ_NAVY};">Attached PDF:</strong> <strong>${COMPANY_PROFILE_PDF_FILENAME}</strong> — includes our UAE setup overview and direct corporate advisory contact details.
-      </p>
-    </div>
 
     <p style="margin:16px 0 0 0;font-size:12px;line-height:1.6;color:#475569;">
       Need to update anything? Simply reply to <a href="mailto:${safeSenderEmail}" style="color:${SIMPLYBIZ_ORANGE};text-decoration:none;font-weight:700;">${safeSenderEmail}</a> or reach us on WhatsApp below.
@@ -785,7 +771,7 @@ export function buildQuoteEmailTemplate(
     logoSrc,
     eyebrow: 'Simply Biz · UAE Business Setup Advisory',
     heroTitle: `Thank You, ${payload.fullName}!`,
-    heroLeadHtml: `We have received your UAE business setup inquiry. Our advisory team at <a href="${SIMPLYBIZ_ORIGIN}" style="color:${SIMPLYBIZ_ORANGE};text-decoration:none;font-weight:700;">www.simply-biz.com</a> will reach out shortly, and our official Company Profile PDF is attached.`,
+    heroLeadHtml: `We have received your UAE business setup inquiry. Our advisory team at <a href="${SIMPLYBIZ_ORIGIN}" style="color:${SIMPLYBIZ_ORANGE};text-decoration:none;font-weight:700;">www.simply-biz.com</a> will reach out shortly — meanwhile, you can review our company profile in the attachment.`,
     heroCalloutHtml,
     bodyHtml,
     ctaBannerText: 'Speak with a Simply Biz advisor directly on WhatsApp.',

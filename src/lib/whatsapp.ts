@@ -37,7 +37,7 @@ export interface WhatsAppMessageContext {
 }
 
 export function buildWhatsAppMessage(ctx: WhatsAppMessageContext = {}): string {
-  const parts: string[] = ['Hello SimplyBizNest UAE Advisory Desk,'];
+  const parts: string[] = ['Hello Simply-Biz UAE Advisory Desk,'];
 
   if (ctx.question && ctx.question.trim()) {
     parts.push(`I have a setup question: "${ctx.question.trim()}"`);
