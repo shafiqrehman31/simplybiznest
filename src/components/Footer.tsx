@@ -263,9 +263,8 @@ export function Footer({ config, navItems, onNavigate, onJumpToSection }: Footer
         </div>
 
         <div className="mt-10 pt-6 border-t border-white/15 space-y-2 text-xs text-[#94A3B8]">
-          <p className="inline-block px-3.5 py-2 rounded-md bg-[#1F65ED]/15 border-l-4 border-[#1F65ED] text-sm font-semibold text-white tracking-wide">
-            Simply Biz Nest is a Trading Style of <strong className="font-bold text-white">ATMOSAN LIMITED</strong>{' '}
-            <span className="font-mono text-[#93C5FD]">Company Number-12690000</span>
+          <p>
+            Simply Biz Nest is a Trading Style of ATMOSAN LIMITED Company Number-12690000
           </p>
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2">
             <p>© {new Date().getFullYear()} SimplyBizNest ({config.siteName}). All rights reserved.</p>
