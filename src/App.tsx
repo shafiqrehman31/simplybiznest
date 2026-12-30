@@ -7,24 +7,76 @@ import { Header } from './components/Header';
 import { HomeView } from './components/HomeView';
 import { SubPageViews } from './components/SubPageViews';
 import { ThankYouView } from './components/ThankYouView';
-import { DEFAULT_BLOG_POSTS, DEFAULT_NAV_ITEMS, DEFAULT_SITE_CONFIG } from './data/defaults';
-import {
-  subscribeBlogPosts,
-  subscribeNavItems,
-  subscribeSiteConfig,
-} from './lib/firestoreService';
-import { BlogPost, NavMenuItem, SiteConfig, ThankYouSubmission } from './types';
+import { DEFAULT_BLOG_POSTS, DEFAULT_SITE_CONFIG, SITE_ROUTES } from './data/defaults';
+import { subscribeSiteConfig } from './lib/firestoreService';
+import { captureAttributionParams } from './lib/tracking';
+import { BlogPost, SiteConfig, ThankYouSubmission } from './types';
 
 const LAST_SUBMISSION_STORAGE_KEY = 'sbn_last_submission';
+
+const LEGACY_REDIRECTS: Record<string, string> = {
+  '/pricing': 'home',
+  '/pricing/': 'home',
+  '/free-zones': 'free-zone-vs-mainland',
+  '/free-zones/': 'free-zone-vs-mainland',
+  '/mainland': 'free-zone-vs-mainland',
+  '/mainland/': 'free-zone-vs-mainland',
+  '/banking': 'banking-guidance',
+  '/banking/': 'banking-guidance',
+};
+
+const PATH_TO_SLUG: Record<string, string> = {
+  '/': 'home',
+  '/free-zone-vs-mainland': 'free-zone-vs-mainland',
+  '/business-consultancy-services': 'business-consultancy-services',
+  '/tax-advisory': 'tax-advisory',
+  '/banking-guidance': 'banking-guidance',
+  '/guides': 'guides',
+  '/about': 'about',
+  '/contact': 'contact',
+  '/thank-you': 'thank-you',
+  '/privacy-policy': 'legal-privacy',
+  '/terms-of-service': 'legal-terms',
+  '/refund-policy': 'legal-refund',
+  '/disclaimer': 'legal-disclaimer',
+};
+
+const SLUG_TO_PATH: Record<string, string> = {
+  home: '/',
+  'free-zone-vs-mainland': '/free-zone-vs-mainland',
+  'business-consultancy-services': '/business-consultancy-services',
+  'tax-advisory': '/tax-advisory',
+  'banking-guidance': '/banking-guidance',
+  guides: '/guides',
+  about: '/about',
+  contact: '/contact',
+  'thank-you': '/thank-you',
+  'legal-privacy': '/privacy-policy',
+  'legal-terms': '/terms-of-service',
+  'legal-refund': '/refund-policy',
+  'legal-disclaimer': '/disclaimer',
+};
 
 function checkIsAdminRoute(): boolean {
   if (typeof window === 'undefined') return false;
   return window.location.hash === '#admin' || window.location.pathname === '/admin';
 }
 
-function checkIsThankYouRoute(): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.location.pathname === '/thank-you' || window.location.hash === '#thank-you';
+function resolveSlugFromLocation(): string {
+  if (typeof window === 'undefined') return 'home';
+  const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
+
+  if (LEGACY_REDIRECTS[rawPath]) {
+    const targetSlug = LEGACY_REDIRECTS[rawPath];
+    window.history.replaceState({}, '', SLUG_TO_PATH[targetSlug] || '/');
+    return targetSlug;
+  }
+
+  if (window.location.hash === '#thank-you') {
+    return 'thank-you';
+  }
+
+  return PATH_TO_SLUG[rawPath] || 'home';
 }
 
 function readStoredSubmission(): ThankYouSubmission | null {
@@ -37,29 +89,32 @@ function readStoredSubmission(): ThankYouSubmission | null {
   }
 }
 
+function upsertMetaTag(attr: 'name' | 'property', key: string, content: string) {
+  let tag = document.querySelector<HTMLMetaElement>(`meta[${attr}='${key}']`);
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.setAttribute(attr, key);
+    document.head.appendChild(tag);
+  }
+  tag.setAttribute('content', content);
+}
+
 export default function App() {
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
-  const [navItems, setNavItems] = useState<NavMenuItem[]>(DEFAULT_NAV_ITEMS);
-  const [blogPosts, setBlogPosts] = useState<BlogPost[]>(DEFAULT_BLOG_POSTS);
-
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(checkIsAdminRoute);
-  const [activeSlug, setActiveSlug] = useState<string>(() =>
-    checkIsThankYouRoute() ? 'thank-you' : 'home'
-  );
+  const [activeSlug, setActiveSlug] = useState<string>(resolveSlugFromLocation);
   const [selectedPost, setSelectedPost] = useState<BlogPost | null>(null);
-  const [externalTrackerCode, setExternalTrackerCode] = useState<string | null>(null);
+  const [contactTopic, setContactTopic] = useState<string | undefined>(undefined);
   const [thankYouSubmission, setThankYouSubmission] = useState<ThankYouSubmission | null>(
     readStoredSubmission
   );
 
   useEffect(() => {
+    captureAttributionParams();
     const syncRoute = () => {
       setIsAdminRoute(checkIsAdminRoute());
-      if (checkIsThankYouRoute()) {
-        setActiveSlug('thank-you');
-      } else if (window.location.pathname === '/') {
-        setActiveSlug((prev) => (prev === 'thank-you' ? 'home' : prev));
-      }
+      setSelectedPost(null);
+      setActiveSlug(resolveSlugFromLocation());
     };
     window.addEventListener('hashchange', syncRoute);
     window.addEventListener('popstate', syncRoute);
@@ -70,17 +125,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const u1 = subscribeSiteConfig(setConfig);
-    const u2 = subscribeNavItems(false, setNavItems);
-    const u3 = subscribeBlogPosts(false, setBlogPosts);
-    return () => {
-      u1();
-      u2();
-      u3();
-    };
+    const unsubscribe = subscribeSiteConfig(setConfig);
+    return () => unsubscribe();
   }, []);
 
-  // Dynamically sync browser favicon with CMS faviconUrl
+  // Sync favicon with configured logo icon
   useEffect(() => {
     if (!config.faviconUrl) return;
     const link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
@@ -89,11 +138,42 @@ export default function App() {
     }
   }, [config.faviconUrl]);
 
-  const handleNavigate = (slug: string) => {
+  // Sync per-page SEO title, description, OG tags, and robots noindex on /thank-you
+  useEffect(() => {
+    const meta = SITE_ROUTES[activeSlug] || SITE_ROUTES.home;
+    const pageTitle = selectedPost
+      ? `${selectedPost.title} | SimplyBizNest`
+      : activeSlug === 'legal-privacy'
+        ? 'Privacy Policy | SimplyBizNest'
+        : activeSlug === 'legal-terms'
+          ? 'Terms of Service | SimplyBizNest'
+          : activeSlug === 'legal-refund'
+            ? 'Refund Policy | SimplyBizNest'
+            : activeSlug === 'legal-disclaimer'
+              ? 'Legal Disclaimer | SimplyBizNest'
+              : meta.title;
+    const pageDescription = selectedPost ? selectedPost.excerpt : meta.description;
+
+    document.title = pageTitle;
+    upsertMetaTag('name', 'description', pageDescription);
+    upsertMetaTag('property', 'og:title', pageTitle);
+    upsertMetaTag('property', 'og:description', pageDescription);
+
+    const existingRobots = document.querySelector<HTMLMetaElement>("meta[name='robots']");
+    if (meta.noindex) {
+      upsertMetaTag('name', 'robots', 'noindex, nofollow');
+    } else if (existingRobots) {
+      existingRobots.remove();
+    }
+  }, [activeSlug, selectedPost]);
+
+  const handleNavigate = (slug: string, options?: { topic?: string }) => {
     setSelectedPost(null);
+    setContactTopic(options?.topic);
     setActiveSlug(slug);
-    if (slug !== 'thank-you' && typeof window !== 'undefined' && window.location.pathname === '/thank-you') {
-      window.history.pushState({}, '', '/');
+    const nextPath = SLUG_TO_PATH[slug] || '/';
+    if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -115,27 +195,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleJumpToSection = (sectionId: string) => {
-    if (typeof window !== 'undefined' && window.location.pathname === '/thank-you') {
-      window.history.pushState({}, '', '/');
-    }
-    if (activeSlug !== 'home') {
-      setSelectedPost(null);
-      setActiveSlug('home');
-      setTimeout(() => {
-        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    } else {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
-  const handleSelectPost = (post: BlogPost) => {
-    setActiveSlug('guides');
-    setSelectedPost(post);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const handleExitAdmin = () => {
     window.history.pushState({}, '', '/');
     window.location.hash = '';
@@ -153,18 +212,13 @@ export default function App() {
             config={config}
             activeSlug={activeSlug}
             onNavigate={handleNavigate}
-            onJumpToSection={handleJumpToSection}
           />
 
           <main className="flex-1">
             {activeSlug === 'home' ? (
               <HomeView
                 config={config}
-                blogPosts={blogPosts}
-                externalTrackerCode={externalTrackerCode}
                 onNavigate={handleNavigate}
-                onSelectPost={handleSelectPost}
-                onSubmissionSuccess={handleSubmissionSuccess}
               />
             ) : activeSlug === 'thank-you' ? (
               <ThankYouView
@@ -176,9 +230,9 @@ export default function App() {
               <SubPageViews
                 slug={activeSlug}
                 config={config}
-                navItems={navItems}
-                blogPosts={blogPosts}
+                blogPosts={DEFAULT_BLOG_POSTS}
                 selectedPost={selectedPost}
+                initialTopic={contactTopic}
                 onSelectPost={setSelectedPost}
                 onNavigate={handleNavigate}
                 onSubmissionSuccess={handleSubmissionSuccess}
@@ -188,18 +242,12 @@ export default function App() {
 
           <Footer
             config={config}
-            navItems={navItems}
             onNavigate={handleNavigate}
-            onJumpToSection={handleJumpToSection}
           />
 
           <FloatingAdvisor
             config={config}
-            onTrackCode={(code) => {
-              setExternalTrackerCode(code);
-              handleJumpToSection('tracker');
-            }}
-            onSubmissionSuccess={handleSubmissionSuccess}
+            onNavigate={handleNavigate}
           />
         </div>
       )}

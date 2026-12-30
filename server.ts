@@ -90,40 +90,157 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
+const DEFAULT_CRM_WEBHOOK_URL = 'https://leadscrm-one.vercel.app/api/webhooks/leads';
+
+interface LeadWebhookAttribution {
+  landingUrl: string;
+  referrer: string;
+  utm_source: string;
+  utm_medium: string;
+  utm_campaign: string;
+  gclid: string;
+}
+
+interface CrmWebhookPayload {
+  contactName: string;
+  companyName?: string;
+  email: string;
+  phone: string;
+  notes?: string;
+  topic?: string;
+  trackingCode?: string;
+  source?: string;
+  attribution: LeadWebhookAttribution;
+}
+
+function clampWebhookString(val: unknown, max: number, fallback = ''): string {
+  return typeof val === 'string' ? val.trim().slice(0, max) : fallback;
+}
+
+function extractAttribution(body: Record<string, unknown> | undefined): LeadWebhookAttribution {
+  return {
+    landingUrl: clampWebhookString(body?.landingUrl, 500),
+    referrer: clampWebhookString(body?.referrer, 500, 'Direct'),
+    utm_source: clampWebhookString(body?.utm_source, 200),
+    utm_medium: clampWebhookString(body?.utm_medium, 200),
+    utm_campaign: clampWebhookString(body?.utm_campaign, 200),
+    gclid: clampWebhookString(body?.gclid, 200),
+  };
+}
+
+function getValidatedCrmWebhookUrl(): string | null {
+  const raw = process.env.CRM_WEBHOOK_URL?.trim() || DEFAULT_CRM_WEBHOOK_URL;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      /^127\./.test(host) ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+let warnedMissingCrmSecret = false;
+
+async function forwardLeadToCrmWebhook(
+  payload: CrmWebhookPayload
+): Promise<{ sent: boolean; reason?: string; status?: number }> {
+  const secret = process.env.CRM_WEBHOOK_SECRET?.trim() || '';
+  if (!secret) {
+    if (!warnedMissingCrmSecret) {
+      warnedMissingCrmSecret = true;
+      console.warn('CRM webhook skipped: CRM_WEBHOOK_SECRET is not configured in environment.');
+    }
+    return { sent: false, reason: 'missing_secret' };
+  }
+
+  const targetUrl = getValidatedCrmWebhookUrl();
+  if (!targetUrl) {
+    console.warn('CRM webhook skipped: CRM_WEBHOOK_URL is invalid or not an allowed HTTPS endpoint.');
+    return { sent: false, reason: 'invalid_url' };
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(targetUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CRM-Webhook-Secret': secret,
+      },
+      body: JSON.stringify({
+        contactName: payload.contactName,
+        companyName: payload.companyName || '',
+        email: payload.email,
+        phone: payload.phone,
+        notes: payload.notes || '',
+        topic: payload.topic || '',
+        trackingCode: payload.trackingCode || '',
+        source: payload.source || 'SimplyBizNest Website',
+        landingUrl: payload.attribution.landingUrl,
+        referrer: payload.attribution.referrer,
+        utm_source: payload.attribution.utm_source,
+        utm_medium: payload.attribution.utm_medium,
+        utm_campaign: payload.attribution.utm_campaign,
+        gclid: payload.attribution.gclid,
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      console.warn(`CRM webhook returned HTTP ${response.status}`);
+      return { sent: false, reason: `http_${response.status}`, status: response.status };
+    }
+    return { sent: true, status: response.status };
+  } catch (error) {
+    console.warn('CRM webhook request failed:', error instanceof Error ? error.message : 'network error');
+    return { sent: false, reason: 'request_failed' };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
-  // 1. Downloadable 10-Page Proposal Booklet PDF (/booklet.pdf & /api/booklet.pdf)
-  const handleBookletPdf = async (req: Request, res: Response) => {
+  // 1. Downloadable Free UAE Business Starter Guide PDF (/booklet.pdf & /api/booklet.pdf)
+  const handleBookletPdf = async (_req: Request, res: Response) => {
     try {
-      const zeroVisa = Number(req.query.zeroVisa) || 5999;
-      const oneVisa = Number(req.query.oneVisa) || 10500;
-      const mainland = Number(req.query.mainland) || 10999;
-
-      const pdfBuffer = await generateProposalBookletPdf({
-        zeroVisaPriceAed: zeroVisa,
-        oneVisaPriceAed: oneVisa,
-        mainlandPriceAed: mainland,
-      });
+      const pdfBuffer = await generateProposalBookletPdf();
 
       res.status(200);
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', 'attachment; filename="simplybiznest-booklet.pdf"');
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="simplybiznest-uae-starter-guide.pdf"'
+      );
       res.setHeader('Content-Length', String(pdfBuffer.length));
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'no-store');
       res.end(pdfBuffer);
     } catch (error) {
       console.error('PDF generation failed:', error);
-      res.status(500).json({ error: 'Unable to generate PDF booklet at this time.' });
+      res.status(500).json({ error: 'Unable to generate PDF starter guide at this time.' });
     }
   };
 
   app.get('/booklet.pdf', handleBookletPdf);
   app.get('/api/booklet.pdf', handleBookletPdf);
 
-  // 2. Server-Side WhatsApp Formation Chatbot (/api/chat)
+  // 2. Server-Side Business Consultancy Chat (/api/chat)
   app.post('/api/chat', async (req: Request, res: Response) => {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 1500) : '';
     if (!message) {
@@ -132,106 +249,37 @@ async function startServer() {
     }
 
     const whatsappDisplay = '+971 52 732 9994';
-    const inferredJurisdiction = /\bmainland\b|\bdet\b|\bded\b|\bllc\b/i.test(message)
-      ? 'Mainland'
-      : 'Free Zone';
-    const visaMatch = message.match(/\b(\d{1,2})\s*visas?\b/i);
-    const inferredVisas = visaMatch
-      ? Math.max(0, Math.min(10, Number(visaMatch[1]) || 1))
-      : /\bzero[\s-]?visa\b|\bno\s*visa\b|\b0\s*visa\b/i.test(message)
-        ? 0
-        : 1;
-    const inferredActivity = /\be[\s-]?commerce\b|\bretail\b|\bshop\b/i.test(message)
-      ? 'E-Commerce & Digital Retail'
-      : /\bsaas\b|\bsoftware\b|\bit\b|\btech\b|\bapp\b/i.test(message)
-        ? 'Software Engineering & SaaS'
-        : /\bmarketing\b|\bmedia\b|\bdesign\b/i.test(message)
-          ? 'Marketing, Media & Design Studio'
-          : /\btrading\b|\bimport\b|\bexport\b/i.test(message)
-            ? 'General Trading & Import/Export'
-            : /\bholding\b|\bspv\b|\binvest/i.test(message)
-              ? 'Holding & Investment SPV'
-              : /\bfintech\b|\bweb3\b|\bcrypto\b/i.test(message)
-                ? 'Fintech & Web3 Advisory'
-                : 'Management & Strategy Consultancy';
-
-    const priceIntakeReply = [
-      'We prepare tailored UAE company formation quotes based on your exact license, visa, and office structure.',
+    const adviceFallbackReply = [
+      'Happy to help explain your options in plain English.',
       '',
-      'To send your personalized setup breakdown, please share these details:',
-      '1. Full Name',
-      '2. Email Address',
-      '3. Phone / WhatsApp Number',
-      '4. Number of Visas Required',
-      '5. Your Business Type / Activity',
-      '6. Office Preference (Free Zone or Mainland)',
+      'SimplyBizNest is a private business consultancy in Dubai. During a free 30-minute call, we walk through:',
+      '1. Whether a Free Zone or Dubai Mainland structure fits where your customers are',
+      '2. Which licence type and business activities match your plans',
+      '3. A realistic setup cost assessment to plan for in your first year',
+      '4. Corporate tax, VAT basics and the documents banks usually ask for',
       '',
-      `Use the quick form below or message our advisory desk directly on WhatsApp at ${whatsappDisplay}.`,
+      `Use Get Free Advice to leave your details, or chat with us on WhatsApp at ${whatsappDisplay}.`,
     ].join('\n');
-
-    const isPricingQuery =
-      /\b(price|prices|pricing|cost|costs|fee|fees|quote|quotation|how much|package|packages|aed|usd|budget|rate|rates|charge|charges|renewal|cheap|cheapest|expensive)\b/i.test(
-        message
-      );
-
-    if (isPricingQuery) {
-      res.json({
-        reply: priceIntakeReply,
-        requestDetailsForm: true,
-        suggestedQuote: {
-          jurisdiction: inferredJurisdiction,
-          activity: inferredActivity,
-          visaCount: inferredVisas,
-        },
-      });
-      return;
-    }
 
     const ai = getGeminiClient();
     if (!ai) {
       res.json({
-        reply: [
-          'Thank you for reaching out to SimplyBizNest UAE Corporate Advisory.',
-          '',
-          'Share a few quick details below so our specialist can prepare your setup plan:',
-          '1. Full Name & Email Address',
-          '2. Phone / WhatsApp Number',
-          '3. Number of Visas Required',
-          '4. Business Type / Activity',
-          '5. Free Zone or Mainland Office Preference',
-          '',
-          `You can also chat live with our senior team on WhatsApp at ${whatsappDisplay}.`,
-        ].join('\n'),
+        reply: adviceFallbackReply,
         requestDetailsForm: true,
-        suggestedQuote: {
-          jurisdiction: inferredJurisdiction,
-          activity: inferredActivity,
-          visaCount: inferredVisas,
-        },
       });
       return;
     }
 
-    const systemInstruction = `You are the official UAE Corporate Formation Assistant for SimplyBizNest (simplybiznest.com).
-Tone: Warm, executive, clear, concise, and well-structured using short paragraphs and numbered points when helpful (no raw markdown asterisks or tables).
-STRICT NO-PRICING RULE:
-- NEVER state, estimate, or reveal any prices, AED/USD figures, government fees, service fees, or renewal costs in your replies.
-- Whenever a user asks about pricing, costs, fees, quotes, packages, or how much setup costs, politely ask them to share these 6 details so an advisor can prepare a tailored proposal:
-  1. Full Name
-  2. Email Address
-  3. Phone / WhatsApp Number
-  4. Number of Visas Required
-  5. Business Type / Activity
-  6. Preferred Office Jurisdiction (Free Zone or Mainland)
-  And set requestDetailsForm=true.
-Advisory Coverage:
-- Explain UAE Free Zone vs. Dubai Mainland DET differences clearly (ownership, UAE onshore trading, office/flexi-desk requirements, visa eligibility).
-- Banking KYC guidance: Wio Business, Mashreq NeoBiz, RAKBANK. Always state honestly that final corporate bank account approval rests with the regulated UAE bank.
-Official Contact Policy:
-- Direct WhatsApp desk: ${whatsappDisplay}
-- Email desk: info@simply-biz.com
-- NEVER invent any other phone number or street address.
-When the user mentions setting up a company, business activity, visas, or Free Zone/Mainland, set requestDetailsForm=true and include suggestedQuote.`;
+    const systemInstruction = `You are the plain-English UAE business consultancy helper for SimplyBizNest (simplybiznest.com).
+Tone: Friendly, clear, step by step, no jargon, concise short paragraphs. No raw markdown asterisks or tables.
+STRICT POLICY RULES (MUST FOLLOW):
+- SimplyBizNest is a private business consultancy providing ADVICE ONLY. We are NOT a government office and do NOT issue licences, visas or official documents.
+- NEVER offer to register a company, get a licence, apply, file, handle visas, Emirates ID, medical, biometrics, PRO, trade name reservation, VAT registration, corporate tax registration or TRN.
+- NEVER state prices, package costs, AED/USD setup fees, government fee tables, or cost estimates.
+- If asked what something will cost, say that during a free 30-minute consultation we provide a tailored setup cost assessment based on your structure and activity.
+- If asked about banking, mention Wio Business, Mashreq NeoBiz and RAKBANK as general options, state that timelines and minimum balances vary by bank, list typical documents (passport, company documents, proof of address, recent personal bank statements, short note on the business and where clients are), and always make clear that final account approval always rests with the bank under its own checks.
+- Contact details: WhatsApp ${whatsappDisplay}, email info@simplybiznest.com, office Regal Tower, 14th Floor, 1501, Al Mustaqbal Street, Business Bay, Dubai.
+- Invite the user to book a free 30-minute consultation (Get Free Advice) or chat on WhatsApp.`;
 
     const rawHistory: unknown[] = Array.isArray(req.body?.history) ? req.body.history.slice(-8) : [];
     const conversationLines = rawHistory
@@ -241,9 +289,9 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       )
       .map(
         (m: { role: string; text: string }) =>
-          `${m.role === 'user' ? 'Client' : 'Advisor'}: ${String(m.text).slice(0, 800)}`
+          `${m.role === 'user' ? 'Founder' : 'Advisor'}: ${String(m.text).slice(0, 800)}`
       );
-    conversationLines.push(`Client: ${message}`);
+    conversationLines.push(`Founder: ${message}`);
 
     try {
       const response = await ai.models.generateContent({
@@ -258,32 +306,14 @@ When the user mentions setting up a company, business activity, visas, or Free Z
               reply: {
                 type: Type.STRING,
                 description:
-                  'Well-structured, helpful response answering the UAE formation or banking question without any prices or AED/USD numbers.',
+                  'Friendly, plain-English UAE business consultancy advice with zero prices, zero visa/registration promises, and no jargon.',
               },
               requestDetailsForm: {
                 type: Type.BOOLEAN,
-                description:
-                  'True when asking the user for their 6 setup details (name, email, phone, visas, business type, Free Zone/Mainland) or when they inquire about setup/quotes.',
-              },
-              includeSuggestedQuote: {
-                type: Type.BOOLEAN,
-                description: 'True when the user is asking about setting up a company or a quote.',
-              },
-              jurisdiction: {
-                type: Type.STRING,
-                description: 'Either "Free Zone" or "Mainland".',
-              },
-              activity: {
-                type: Type.STRING,
-                description:
-                  'One of: Management & Strategy Consultancy, E-Commerce & Digital Retail, Software Engineering & SaaS, Marketing, Media & Design Studio, General Trading & Import/Export, Holding & Investment SPV, Fintech & Web3 Advisory.',
-              },
-              visaCount: {
-                type: Type.INTEGER,
-                description: 'Recommended integer visa count between 0 and 10.',
+                description: 'True when inviting the user to book a free 30-minute consultation.',
               },
             },
-            required: ['reply', 'includeSuggestedQuote'],
+            required: ['reply'],
           },
         },
       });
@@ -292,43 +322,22 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       const parsed = JSON.parse(raw) as {
         reply?: string;
         requestDetailsForm?: boolean;
-        includeSuggestedQuote?: boolean;
-        jurisdiction?: string;
-        activity?: string;
-        visaCount?: number;
       };
 
       const rawReply = (parsed.reply || '').trim();
-      const leakedPrice = /\b(?:AED|USD|\$)\s*\d|\d[\d,]*\s*(?:AED|USD)\b/i.test(rawReply);
-      const finalReply = !rawReply || leakedPrice ? priceIntakeReply : rawReply;
-      const shouldShowForm = Boolean(
-        leakedPrice || parsed.requestDetailsForm || parsed.includeSuggestedQuote
-      );
-
+      const leakedBanned =
+        /\b(?:AED|USD|\$)\s*\d|\d[\d,]*\s*(?:AED|USD)\b|\b(?:TRN|we register|we file|guaranteed approval|48 hours|live tracking)\b/i.test(
+          rawReply
+        );
       res.json({
-        reply: finalReply,
-        requestDetailsForm: shouldShowForm,
-        suggestedQuote: shouldShowForm
-          ? {
-              jurisdiction: parsed.jurisdiction === 'Mainland' ? 'Mainland' : inferredJurisdiction,
-              activity: parsed.activity || inferredActivity,
-              visaCount: Math.max(
-                0,
-                Math.min(10, Number(parsed.visaCount ?? inferredVisas) || 0)
-              ),
-            }
-          : undefined,
+        reply: !rawReply || leakedBanned ? adviceFallbackReply : rawReply,
+        requestDetailsForm: Boolean(leakedBanned || parsed.requestDetailsForm),
       });
     } catch (error) {
       console.error('Gemini API error:', error);
       res.json({
-        reply: priceIntakeReply,
+        reply: adviceFallbackReply,
         requestDetailsForm: true,
-        suggestedQuote: {
-          jurisdiction: inferredJurisdiction,
-          activity: inferredActivity,
-          visaCount: inferredVisas,
-        },
       });
     }
   });
@@ -478,26 +487,47 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       return;
     }
 
+    const topic = clampWebhookString(req.body?.topic, 120) || setupLabel;
+    const notes = clampWebhookString(req.body?.notes, 1200) || activity;
+    const attribution = extractAttribution(req.body as Record<string, unknown> | undefined);
+
+    const crmPromise = forwardLeadToCrmWebhook({
+      contactName: fullName,
+      email,
+      phone,
+      notes,
+      topic,
+      trackingCode,
+      source: source || 'SimplyBizNest Contact Form',
+      attribution,
+    });
+
     try {
-      const result = await sendQuoteConfirmationEmail({
-        trackingCode,
-        fullName,
-        email,
-        phone,
-        setupLabel,
-        jurisdiction,
-        activity,
-        visaCount,
-        estimatedAed,
-        estimatedUsd,
-        year2RenewalAed,
-        zeroVisaPriceAed,
-        oneVisaPriceAed,
-        mainlandPriceAed,
-        appUrl,
-        source,
+      const [result, crmResult] = await Promise.all([
+        sendQuoteConfirmationEmail({
+          trackingCode,
+          fullName,
+          email,
+          phone,
+          setupLabel,
+          jurisdiction,
+          activity,
+          visaCount,
+          estimatedAed,
+          estimatedUsd,
+          year2RenewalAed,
+          zeroVisaPriceAed,
+          oneVisaPriceAed,
+          mainlandPriceAed,
+          appUrl,
+          source,
+        }),
+        crmPromise,
+      ]);
+      res.json({
+        ...result,
+        crmWebhookSent: crmResult.sent,
       });
-      res.json(result);
     } catch (error) {
       console.error('Quote email delivery error:', error);
       res.status(200).json({
@@ -534,17 +564,34 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       return;
     }
 
+    const attribution = extractAttribution(req.body as Record<string, unknown> | undefined);
+    const crmPromise = forwardLeadToCrmWebhook({
+      contactName: 'Company Profile Lead',
+      email: validEmail ? email : '',
+      phone: validPhone ? phone : '',
+      notes: 'Requested Simply Biz Company Profile PDF',
+      topic: 'Company Profile Request',
+      source: source || 'SimplyBizNest Website',
+      attribution,
+    });
+
     try {
-      const result = await sendCompanyProfileEmail({
-        email: validEmail ? email : undefined,
-        phone: validPhone ? phone : undefined,
-        zeroVisaPriceAed,
-        oneVisaPriceAed,
-        mainlandPriceAed,
-        appUrl,
-        source,
+      const [result, crmResult] = await Promise.all([
+        sendCompanyProfileEmail({
+          email: validEmail ? email : undefined,
+          phone: validPhone ? phone : undefined,
+          zeroVisaPriceAed,
+          oneVisaPriceAed,
+          mainlandPriceAed,
+          appUrl,
+          source,
+        }),
+        crmPromise,
+      ]);
+      res.json({
+        ...result,
+        crmWebhookSent: crmResult.sent,
       });
-      res.json(result);
     } catch (error) {
       console.error('Company profile email delivery error:', error);
       res.status(200).json({
@@ -566,15 +613,21 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       typeof req.body?.fullName === 'string' ? req.body.fullName.trim().slice(0, 120) : 'Prospect';
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().slice(0, 160) : '';
     const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim().slice(0, 40) : '';
+    const topic =
+      typeof req.body?.topic === 'string' ? req.body.topic.trim().slice(0, 120) : '';
+    const message =
+      typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 800) : '';
     const setupLabel =
       typeof req.body?.setupLabel === 'string'
         ? req.body.setupLabel.trim().slice(0, 140)
-        : 'UAE Company Formation';
+        : topic || 'Free 30-Minute Consultation';
     const jurisdiction = req.body?.jurisdiction === 'Mainland' ? 'Mainland' : 'Free Zone';
     const activity =
       typeof req.body?.activity === 'string'
         ? req.body.activity.trim().slice(0, 140)
-        : 'Management & Strategy Consultancy';
+        : message
+          ? message.slice(0, 140)
+          : topic || 'Business Consultancy Enquiry';
     const visaCount = Math.max(0, Math.min(10, Math.round(Number(req.body?.visaCount ?? 0))));
     const estimatedAed = Number(req.body?.estimatedAed ?? 0) || undefined;
     const estimatedUsd = Number(req.body?.estimatedUsd ?? 0) || undefined;
@@ -582,23 +635,39 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       typeof req.body?.source === 'string' ? req.body.source.trim().slice(0, 80) : undefined;
     const appUrl = typeof req.body?.appUrl === 'string' ? req.body.appUrl.trim() : undefined;
 
+    const attribution = extractAttribution(req.body as Record<string, unknown> | undefined);
+    const crmPromise = forwardLeadToCrmWebhook({
+      contactName: fullName,
+      email,
+      phone,
+      notes: message || activity,
+      topic: topic || setupLabel,
+      trackingCode,
+      source: source || 'SimplyBizNest Website',
+      attribution,
+    });
+
     try {
-      const result = await sendAdminLeadNotifications({
-        trackingCode,
-        fullName,
-        email,
-        phone,
-        setupLabel,
-        jurisdiction,
-        activity,
-        visaCount,
-        estimatedAed,
-        estimatedUsd,
-        source,
-        appUrl,
-      });
+      const [result, crmResult] = await Promise.all([
+        sendAdminLeadNotifications({
+          trackingCode,
+          fullName,
+          email,
+          phone,
+          setupLabel,
+          jurisdiction,
+          activity,
+          visaCount,
+          estimatedAed,
+          estimatedUsd,
+          source,
+          appUrl,
+        }),
+        crmPromise,
+      ]);
       res.json({
         delivered: result.adminNotified.length > 0,
+        crmWebhookSent: crmResult.sent,
         ...result,
       });
     } catch (error) {
@@ -695,6 +764,7 @@ When the user mentions setting up a company, business activity, visas, or Free Z
       ok: true,
       emailConfigured: summary.configured,
       emailMode: summary.mode,
+      crmWebhookConfigured: Boolean(process.env.CRM_WEBHOOK_SECRET?.trim()),
     });
   });
 

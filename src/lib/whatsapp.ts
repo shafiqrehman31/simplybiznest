@@ -26,47 +26,31 @@ export function formatWhatsAppDisplay(configuredNumber?: string): string {
 
 export interface WhatsAppMessageContext {
   phone?: string;
+  topic?: string;
+  question?: string;
+  section?: string;
   packageLabel?: string;
   jurisdiction?: Jurisdiction;
   visaCount?: number;
   estimatedAed?: number;
   countryCode?: string;
   trackingCode?: string;
-  question?: string;
-  section?: string;
 }
 
+export const DEFAULT_WHATSAPP_MESSAGE =
+  "Hi SimplyBizNest, I'd like some free advice about starting a business in the UAE.";
+
 export function buildWhatsAppMessage(ctx: WhatsAppMessageContext = {}): string {
-  const parts: string[] = ['Hello Simply-Biz UAE Advisory Desk,'];
-
   if (ctx.question && ctx.question.trim()) {
-    parts.push(`I have a setup question: "${ctx.question.trim()}"`);
-  } else if (ctx.packageLabel || ctx.jurisdiction) {
-    const pkg = ctx.packageLabel || `${ctx.jurisdiction} Formation`;
-    const visaText =
-      typeof ctx.visaCount === 'number'
-        ? ` (${ctx.visaCount} ${ctx.visaCount === 1 ? 'Visa' : 'Visas'})`
-        : '';
-    const priceText =
-      typeof ctx.estimatedAed === 'number' && ctx.estimatedAed > 0
-        ? ` — Estimated AED ${ctx.estimatedAed.toLocaleString()}`
-        : '';
-    parts.push(`I would like a quote for: ${pkg}${visaText}${priceText}.`);
-  } else if (ctx.section) {
-    parts.push(`I would like to speak with an expert regarding ${ctx.section}.`);
-  } else {
-    parts.push('I would like to speak with a UAE company formation expert.');
+    return `${DEFAULT_WHATSAPP_MESSAGE} Question: "${ctx.question.trim()}"`;
   }
-
-  if (ctx.countryCode) {
-    parts.push(`Resident / Contact Region: ${ctx.countryCode}.`);
+  if (ctx.topic && ctx.topic.trim()) {
+    return `Hi SimplyBizNest, I'd like some free advice about ${ctx.topic.trim()}.`;
   }
-
-  if (ctx.trackingCode) {
-    parts.push(`Tracking Reference: ${ctx.trackingCode}.`);
+  if (ctx.section && ctx.section.trim()) {
+    return `Hi SimplyBizNest, I'd like some free advice about ${ctx.section.trim()}.`;
   }
-
-  return parts.join(' ');
+  return DEFAULT_WHATSAPP_MESSAGE;
 }
 
 export function buildWhatsAppUrl(ctx: WhatsAppMessageContext = {}): string {

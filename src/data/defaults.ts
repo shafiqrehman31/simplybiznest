@@ -1,4 +1,3 @@
-import { PACKAGE_PRICING } from '../lib/pricing';
 import { DEFAULT_WHATSAPP_NUMBER } from '../lib/whatsapp';
 import { BlogPost, InventorySlot, NavMenuItem, SiteConfig } from '../types';
 
@@ -6,20 +5,29 @@ export const DEFAULT_HEADER_LOGO = '/assets/aistudio/Simply-Biz-Nest-Logo_466db8
 export const DEFAULT_FOOTER_LOGO = '/assets/aistudio/Simply-Biz-Nest-Logo-white_388cc198.png';
 export const DEFAULT_FAVICON = '/assets/aistudio/Logo-Icon__1__9b30d666.png';
 
+export const OFFICE_ADDRESS =
+  'Regal Tower, 14th Floor, 1501, Al Mustaqbal Street, Business Bay, Dubai';
+export const OFFICE_HOURS = 'Monday to Friday, 9:00 AM – 6:00 PM (GST)';
+export const SITE_EMAIL = 'info@simplybiznest.com';
+export const LEGAL_LINE =
+  'Simply Biz Nest is a Trading Style of ATMOSAN LIMITED Company Number-12690000';
+export const SITE_DISCLAIMER =
+  'SimplyBizNest is a private business consultancy. We are not a government office and do not issue licences, visas or official documents.';
+
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  siteName: 'simplybiznest.com',
+  siteName: 'SimplyBizNest',
   headerLogoUrl: DEFAULT_HEADER_LOGO,
   footerLogoUrl: DEFAULT_FOOTER_LOGO,
   faviconUrl: DEFAULT_FAVICON,
-  heroHeadline: 'Launch Your UAE Free Zone or Mainland Company in 48 Hours',
+  heroHeadline: 'Starting a Business in the UAE, Made Simple',
   heroSubheadline:
-    `VIP Express Desk formation starting at AED ${PACKAGE_PRICING.zeroVisa.year1TotalAed.toLocaleString()} with transparent government-vs-service fee splits, live milestone tracking, and pre-vetted UAE corporate banking coordination.`,
+    'SimplyBizNest helps founders understand their options before they commit. We explain company formation, Free Zone and Mainland, tax and banking in plain English, so you know exactly what to plan for.',
   whatsappNumber: DEFAULT_WHATSAPP_NUMBER,
-  contactEmail: 'info@simplybiznest.com',
+  contactEmail: SITE_EMAIL,
   promoNotice: '',
-  zeroVisaPriceAed: PACKAGE_PRICING.zeroVisa.year1TotalAed,
-  oneVisaPriceAed: PACKAGE_PRICING.oneVisa.year1TotalAed,
-  mainlandPriceAed: PACKAGE_PRICING.mainland.year1TotalAed,
+  zeroVisaPriceAed: 0,
+  oneVisaPriceAed: 0,
+  mainlandPriceAed: 0,
   socialLinkedin: 'https://www.linkedin.com/company/simplybiznest',
   socialInstagram: 'https://www.instagram.com/simplybiznest',
   socialFacebook: 'https://www.facebook.com/simplybiznest',
@@ -27,241 +35,473 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   socialYoutube: 'https://www.youtube.com/@simplybiznest',
 };
 
-export const DEFAULT_NAV_ITEMS: NavMenuItem[] = [
-  {
-    id: 'home',
-    title: 'Home',
+export interface RouteMeta {
+  slug: string;
+  path: string;
+  title: string;
+  description: string;
+  noindex?: boolean;
+}
+
+export const SITE_ROUTES: Record<string, RouteMeta> = {
+  home: {
     slug: 'home',
-    order: 0,
-    pageSubtitle: 'UAE Company Formation & Corporate Advisory',
-    pageContent: '',
-    visible: true,
+    path: '/',
+    title: 'SimplyBizNest | Business Consultancy & Company Formation Advice in Dubai',
+    description:
+      'Starting a business in the UAE? SimplyBizNest explains your options in plain English: company formation advice, Free Zone vs Mainland, tax and banking. Get free advice.',
   },
-  {
-    id: 'free-zones',
-    title: 'Free Zones',
-    slug: 'free-zones',
-    order: 1,
-    pageSubtitle: '100% Foreign Ownership Across IFZA, Meydan, DMCC & RAKEZ',
-    pageContent:
-      'UAE Free Zones remain the preferred structure for international founders, SaaS operators, holding SPVs, and cross-border consultancies. Every simplybiznest.com Free Zone mandate includes activity-code matching, Memorandum & Articles execution, digital license issuance, and pre-vetted corporate banking documentation.',
-    visible: true,
+  'free-zone-vs-mainland': {
+    slug: 'free-zone-vs-mainland',
+    path: '/free-zone-vs-mainland',
+    title: 'Free Zone vs Mainland in Dubai: The Simple Guide | SimplyBizNest',
+    description:
+      'Free Zone or Mainland? A simple guide to ownership, local trading, office needs and tax in Dubai, plus free advice for your business.',
   },
-  {
-    id: 'mainland',
-    title: 'Mainland',
-    slug: 'mainland',
-    order: 2,
-    pageSubtitle: 'Dubai Department of Economy & Tourism (DET) Onshore Entities',
-    pageContent:
-      'A Dubai Mainland DET LLC gives your enterprise unrestricted access to trade directly within the UAE domestic market, bid on government tenders, lease commercial retail or warehouse space anywhere in Dubai, and scale employee visa quotas dynamically.',
-    visible: true,
+  'business-consultancy-services': {
+    slug: 'business-consultancy-services',
+    path: '/business-consultancy-services',
+    title: 'Business Consultancy Services in Dubai | Company Formation Advice | SimplyBizNest',
+    description:
+      'Company formation advice, licence guidance, setup cost assessment, business plans, tax and banking advice for UAE founders. Get free advice from SimplyBizNest.',
   },
-  {
-    id: 'banking',
-    title: 'Banking',
-    slug: 'banking',
-    order: 3,
-    pageSubtitle: 'KYC Readiness for Wio Business, Mashreq NeoBiz & RAKBANK',
-    pageContent:
-      'Corporate account opening in the UAE succeeds on documentation precision. Before submitting your file, our compliance desk prepares your Ultimate Beneficial Owner (UBO) chart, source-of-funds dossier, and supplier/client invoice projections.',
-    visible: true,
+  'tax-advisory': {
+    slug: 'tax-advisory',
+    path: '/tax-advisory',
+    title: 'Tax Consultant Dubai: Corporate Tax & VAT Made Simple | SimplyBizNest',
+    description:
+      'Corporate tax and VAT in the UAE, explained simply. Find out what applies to your business with a free tax check from SimplyBizNest.',
   },
-  {
-    id: 'guides',
-    title: 'Guides',
+  'banking-guidance': {
+    slug: 'banking-guidance',
+    path: '/banking-guidance',
+    title: 'Best Business Bank Account in the UAE: Simple Guide | SimplyBizNest',
+    description:
+      'Digital or traditional bank? Learn which UAE business bank may suit you and what documents to prepare. Free bank document review.',
+  },
+  guides: {
     slug: 'guides',
-    order: 4,
-    pageSubtitle: 'Regulatory Briefings, Corporate Tax & Licensing Intelligence',
-    pageContent:
-      'Practical UAE corporate law, 9% Federal Corporate Tax thresholds, Free Zone Qualifying Income rules, and residency visa compliance guides authored by simplybiznest.com.',
-    visible: false,
+    path: '/guides',
+    title: 'Simple Guides to Starting a Business in the UAE | SimplyBizNest',
+    description:
+      'Plain-English guides covering Free Zone vs Mainland, UAE corporate tax, what banks ask for, and the questions to answer before you start.',
   },
-];
+  about: {
+    slug: 'about',
+    path: '/about',
+    title: 'About SimplyBizNest | Business Consultancy in Dubai',
+    description:
+      'Learn about SimplyBizNest — plain, friendly, step-by-step business consultancy for founders who want starting a business in the UAE explained simply.',
+  },
+  contact: {
+    slug: 'contact',
+    path: '/contact',
+    title: 'Get Free Advice | Contact SimplyBizNest',
+    description:
+      'Book a free 30-minute consultation with SimplyBizNest. Tell us about your plans and we will get back to you within one business day.',
+  },
+  'thank-you': {
+    slug: 'thank-you',
+    path: '/thank-you',
+    title: "Thanks! We've Got Your Message | SimplyBizNest",
+    description:
+      'Your enquiry has been received by SimplyBizNest. One of our advisors will contact you within one business day.',
+    noindex: true,
+  },
+};
 
-export const DEFAULT_BLOG_POSTS: BlogPost[] = [
+export const MENU_LINKS = [
+  { id: 'home', title: 'Home', slug: 'home', path: '/' },
   {
-    id: 'uae-free-zone-vs-mainland-2026',
-    title: 'Dubai Free Zone vs. Mainland DET LLC: Choosing the Right 2026 Structure',
-    slug: 'uae-free-zone-vs-mainland-2026',
-    category: 'Jurisdiction Strategy',
-    readTime: '6 min read',
-    author: 'simplybiznest.com Advisory Desk',
-    publishedAt: 'November 2026',
-    excerpt:
-      'Compare ownership rules, Ejari lease requirements, UAE domestic B2B invoicing, and annual renewal economics between Free Zone authorities and Dubai DET Mainland LLCs.',
-    content: `Selecting between a Dubai Free Zone entity and a Dubai Department of Economy & Tourism (DET) Mainland LLC depends primarily on where your customers sit and whether you require physical retail or onshore government contracting.\n\n1. Market Access & Invoicing\nFree Zone entities excel for international consulting, software engineering, e-commerce, and cross-border trading. If your revenue comes from outside the UAE or from other Free Zone corporations, a Free Zone license avoids mandatory commercial office leases. By contrast, a Mainland DET LLC can invoice UAE onshore consumers, bid on federal tenders, and operate retail storefronts across Dubai.\n\n2. Office & Ejari Economics\nFree Zone packages start from AED ${PACKAGE_PRICING.zeroVisa.year1TotalAed.toLocaleString()} with a compliant Flexi Desk or shared workspace certificate, whereas Mainland LLCs typically require a registered Ejari tenancy or approved business center desk.\n\n3. Visa Scalability\nEntry-level Free Zone licenses comfortably accommodate 0 to 6 residency visas, while Mainland DET entities scale into double-digit headcount allocations tied to office square footage (approx. 9 sqm per visa).`,
-    visible: true,
+    id: 'free-zone-vs-mainland',
+    title: 'Free Zone vs Mainland',
+    slug: 'free-zone-vs-mainland',
+    path: '/free-zone-vs-mainland',
   },
   {
-    id: 'corporate-banking-kyc-wio-mashreq-rakbank',
-    title: 'Passing UAE Corporate Banking KYC: Wio Business, Mashreq NeoBiz & RAKBANK',
-    slug: 'corporate-banking-kyc-wio-mashreq-rakbank',
-    category: 'Corporate Banking',
-    readTime: '5 min read',
-    author: 'simplybiznest.com Compliance Team',
-    publishedAt: 'November 2026',
-    excerpt:
-      'A practical checklist covering UBO verification, 6-month personal bank statements, business activity alignment, and digital onboarding timelines.',
-    content: `Opening a UAE business bank account is rarely delayed by the license itself—it is delayed by mismatched activity narratives and incomplete Ultimate Beneficial Owner (UBO) files.\n\nWio Business\nIdeal for digital-first founders, solo consultants, and SaaS companies with an Emirates ID in hand. Application is 100% digital with multi-currency AED/USD/EUR/GBP accounts and rapid virtual card issuance once trade license and Emirates ID verify cleanly.\n\nMashreq NeoBiz\nTailored to startups and SMEs seeking traditional tier-1 clearing credentials, trade finance options, and dedicated relationship tiers. Requires clean 6-month personal statements and clear counterparty descriptions.\n\nRAKBANK Business\nStrong option for commercial trading companies, physical inventory importers, and Mainland LLCs requiring higher transaction volumes and multi-signatory controls.\n\nThe simplybiznest.com Pre-KYC File\nEvery formation package includes our pre-submission compliance audit: verifying that your website, domain email (no free consumer mail where possible), client contracts, and passport residency trail align before a single bank form is submitted.`,
-    visible: true,
+    id: 'business-consultancy-services',
+    title: 'Consultancy Services',
+    slug: 'business-consultancy-services',
+    path: '/business-consultancy-services',
   },
+  { id: 'tax-advisory', title: 'Tax Advisory', slug: 'tax-advisory', path: '/tax-advisory' },
   {
-    id: 'uae-corporate-tax-small-business-relief',
-    title: 'UAE 9% Corporate Tax, Small Business Relief & Free Zone Qualifying Income',
-    slug: 'uae-corporate-tax-small-business-relief',
-    category: 'Tax & Compliance',
-    readTime: '7 min read',
-    author: 'simplybiznest.com Tax Desk',
-    publishedAt: 'November 2026',
-    excerpt:
-      'Understand the AED 375,000 taxable profit threshold, FTA registration deadlines, VAT registration rules, and how Qualifying Free Zone Persons maintain 0% tax status.',
-    content: `Under UAE Federal Decree-Law No. 47, every UAE juridical person—both Mainland and Free Zone—must register with the Federal Tax Authority (FTA) for Corporate Tax, even when qualifying for 0% tax.\n\nKey Thresholds:\n- 0% Corporate Tax on net taxable profits up to AED 375,000.\n- 9% Corporate Tax on net taxable profits exceeding AED 375,000.\n- Small Business Relief: Resident businesses with annual revenue of AED 3,000,000 or less in the current and prior tax periods may elect for Small Business Relief (subject to statutory sunset rules).\n- Qualifying Free Zone Person (QFZP): Free Zone companies maintaining adequate substance in the UAE, audited financial statements, and earning Qualifying Income can benefit from 0% on qualifying activities.\n\nVAT Registration:\nMandatory VAT (5%) registration applies once taxable supplies and imports exceed AED 375,000 over a rolling 12-month period, with voluntary registration available from AED 187,500.`,
-    visible: true,
+    id: 'banking-guidance',
+    title: 'Banking Guidance',
+    slug: 'banking-guidance',
+    path: '/banking-guidance',
   },
-];
+  { id: 'guides', title: 'Guides', slug: 'guides', path: '/guides' },
+  { id: 'about', title: 'About', slug: 'about', path: '/about' },
+  { id: 'contact', title: 'Contact', slug: 'contact', path: '/contact' },
+] as const;
 
-export const FREE_ZONE_COMPARISON_LIST = [
-  {
-    zone: 'IFZA Dubai',
-    badge: 'Multi-Activity Flexibility',
-    zeroVisaAed: 12900,
-    oneVisaAed: 19200,
-    highlights: [
-      'Combine up to 3 professional or commercial activities under one license',
-      'No physical office required for up to 3 visas (Flexi Desk included)',
-      'Digital e-license issuance within 3 to 5 working days',
-    ],
-  },
-  {
-    zone: 'Meydan Free Zone',
-    badge: 'Prestigious Dubai Address',
-    zeroVisaAed: 12500,
-    oneVisaAed: 18500,
-    highlights: [
-      'Prime Dubai Nad Al Sheba address recognized by Tier-1 UAE banks',
-      'Instant digital MOAs and seamless NOC support for banking',
-      '2,500+ business activities with guaranteed renewal predictability',
-    ],
-  },
-  {
-    zone: 'DMCC (JLT)',
-    badge: 'Global Commodities & Fintech',
-    zeroVisaAed: 20500,
-    oneVisaAed: 27900,
-    highlights: [
-      'World-ranked Free Zone authority in Jumeirah Lakes Towers',
-      'Preferred hub for commodities trading, treasury, and Web3 licenses',
-      'Access to physical Flexi Desks and executive serviced suites',
-    ],
-  },
-  {
-    zone: 'Northern Emirates / Express Zone',
-    badge: 'VIP Express Entry',
-    zeroVisaAed: PACKAGE_PRICING.zeroVisa.year1TotalAed,
-    oneVisaAed: PACKAGE_PRICING.oneVisa.year1TotalAed,
-    highlights: [
-      `Entry-level 0-Visa license at AED ${PACKAGE_PRICING.zeroVisa.year1TotalAed.toLocaleString()} all-in (Govt + Express Desk)`,
-      `Fast-track 1-Visa UAE residency package at AED ${PACKAGE_PRICING.oneVisa.year1TotalAed.toLocaleString()} total`,
-      'Full 100% foreign ownership and capital repatriation',
-    ],
-  },
-];
+export const DEFAULT_NAV_ITEMS: NavMenuItem[] = MENU_LINKS.map((item, idx) => ({
+  id: item.id,
+  title: item.title,
+  slug: item.slug,
+  order: idx,
+  pageSubtitle: SITE_ROUTES[item.slug]?.description || '',
+  pageContent: '',
+  visible: true,
+}));
 
-export const WORKSPACE_RATE_SCHEDULE = [
-  { tier: 'Flexi Desk / Virtual Sustainability', zone: 'Free Zone Shared', rateAed: 'AED 15,000 / yr' },
-  { tier: 'Dedicated Co-Working Workstation', zone: 'Dubai Business Hub', rateAed: 'AED 24,500 / yr' },
-  { tier: 'Private Serviced Executive Suite', zone: '15–25 sqm Enclosed', rateAed: 'AED 42,000 / yr' },
-  { tier: 'Mainland DET Commercial Ejari', zone: 'Onshore Dubai Lease', rateAed: 'AED 28,000 / yr' },
-];
+export const CONTACT_TOPIC_OPTIONS = [
+  'Company formation advice',
+  'Free Zone vs Mainland',
+  'Business planning',
+  'Tax advisory',
+  'Banking guidance',
+  'Other',
+] as const;
 
-export const VISA_PERMIT_RATE_SCHEDULE = [
-  { item: '1-Year Investor / Partner Visa Allocation', detail: 'Entry permit + status change', rateAed: 'From AED 1,237' },
-  { item: '2-Year Free Zone Residence Visa', detail: 'Full 24-month residency stamp', rateAed: 'From AED 1,973' },
-  { item: 'Establishment Card & Immigration File', detail: 'Mandatory for 1+ visa quota', rateAed: 'AED 1,850' },
-  { item: 'VIP Medical Fitness & Emirates ID', detail: '48-hour biometric fast-track', rateAed: 'AED 1,150' },
-  { item: 'Compliant UAE Health Insurance Tier', detail: 'DHA / DOH basic statutory plan', rateAed: 'From AED 950 / yr' },
-];
+export const HOME_TOPIC_SELECTOR = [
+  {
+    title: 'Company Formation Advice',
+    subtitle: 'Licence and cost guidance',
+    topic: 'Company formation advice',
+  },
+  {
+    title: 'Free Zone vs Mainland',
+    subtitle: 'Which structure fits',
+    topic: 'Free Zone vs Mainland',
+  },
+  {
+    title: 'Business Planning',
+    subtitle: 'Plans and market entry',
+    topic: 'Business planning',
+  },
+  {
+    title: 'Tax Advice',
+    subtitle: 'Corporate tax and VAT',
+    topic: 'Tax advisory',
+  },
+  {
+    title: 'Banking Guidance',
+    subtitle: 'Bank choice and documents',
+    topic: 'Banking guidance',
+  },
+] as const;
 
-export const BANKING_PARTNERS = [
+export const HOME_HOW_WE_HELP = [
+  {
+    title: 'Company Formation Advice',
+    text: 'Learn how forming a company in the UAE works, which licence suits your activity and what it may cost.',
+    linkLabel: 'See Consultancy Services',
+    targetSlug: 'business-consultancy-services',
+  },
+  {
+    title: 'Free Zone or Mainland?',
+    text: 'A clear, side-by-side look at ownership, local trading, office needs and tax.',
+    linkLabel: 'Compare Your Options',
+    targetSlug: 'free-zone-vs-mainland',
+  },
+  {
+    title: 'Business Planning',
+    text: 'Help with business plans, feasibility and entering the UAE market.',
+    linkLabel: 'See Consultancy Services',
+    targetSlug: 'business-consultancy-services',
+  },
+  {
+    title: 'Tax Advice',
+    text: 'Corporate tax and VAT in plain language, so nothing catches you out.',
+    linkLabel: 'Read About Tax',
+    targetSlug: 'tax-advisory',
+  },
+  {
+    title: 'Banking Guidance',
+    text: 'Which bank may suit you and what documents to have ready.',
+    linkLabel: 'Read About Banking',
+    targetSlug: 'banking-guidance',
+  },
+] as const;
+
+export const HOME_WHY_SIMPLYBIZNEST = [
+  {
+    title: 'Plain English',
+    detail: 'No jargon, just what you need to know.',
+  },
+  {
+    title: 'Step by step',
+    detail: 'We take you from first question to a clear plan.',
+  },
+  {
+    title: 'Written summary',
+    detail: 'You get your next steps in writing after the call.',
+  },
+  {
+    title: 'Honest',
+    detail: "We tell you what fits your business, even if it's the simpler option.",
+  },
+] as const;
+
+export const HOME_HOW_IT_WORKS_STEPS = [
+  {
+    step: '01',
+    title: 'Tell us about your idea',
+    detail: 'Book a free 30-minute call or send a WhatsApp message.',
+  },
+  {
+    step: '02',
+    title: 'Get clear answers',
+    detail: 'We go through structure, licence type, costs to plan for, tax and banking.',
+  },
+  {
+    step: '03',
+    title: 'Receive your plan',
+    detail: 'A short written summary of your options and next steps.',
+  },
+] as const;
+
+export const HOME_FAQS = [
+  {
+    q: 'Is the first call really free?',
+    a: "Yes, the first 30 minutes are free and there's no obligation.",
+  },
+  {
+    q: 'Do you issue licences or visas?',
+    a: 'No. Licences and visas are issued only by UAE authorities. We give advice so you can make the right choice.',
+  },
+  {
+    q: 'Can you tell me what it will cost?',
+    a: 'Yes. As part of our advice we give you a setup cost assessment based on your structure and activity.',
+  },
+  {
+    q: 'Can you help me choose a bank?',
+    a: "Yes, we explain the options and the documents banks usually ask for. Approval is always the bank's decision.",
+  },
+] as const;
+
+export const FREE_ZONE_VS_MAINLAND_ROWS = [
+  {
+    factor: 'Ownership',
+    mainland: '100% for most activities',
+    freeZone: '100% for all activities',
+  },
+  {
+    factor: 'Selling inside the UAE',
+    mainland: 'Anywhere in the UAE, including government tenders',
+    freeZone: 'Mostly B2B and international; local sales usually through a distributor',
+  },
+  {
+    factor: 'Office',
+    mainland: 'Physical office or virtual Ejari',
+    freeZone: 'Flexi-desk options',
+  },
+  {
+    factor: 'Corporate tax',
+    mainland: '0% up to AED 375,000 profit, 9% above',
+    freeZone: '0% on qualifying income, 9% on other income',
+  },
+] as const;
+
+export const FREE_ZONE_QUESTIONS = [
+  'Where will most of your customers be?',
+  'Do you need a shop, warehouse or real office?',
+  'Which business activities will you need?',
+  'How many people will you hire in the first two years?',
+] as const;
+
+export const FREE_ZONE_OPTIONS = [
+  {
+    name: 'Meydan',
+    summary: 'Often explored by consultants, digital service firms and founders seeking a Dubai Free Zone address.',
+  },
+  {
+    name: 'IFZA',
+    summary: 'Known for flexible activity combinations and remote-friendly structuring for service businesses.',
+  },
+  {
+    name: 'RAKEZ',
+    summary: 'A versatile option in Ras Al Khaimah covering consulting, e-commerce, trading and light industrial plans.',
+  },
+  {
+    name: 'SHAMS',
+    summary: 'Popular with media, creative, freelance and digital service founders starting lean.',
+  },
+  {
+    name: 'DMCC',
+    summary: 'Well-established Dubai hub suited to commodities, international trade, fintech and regional HQs.',
+  },
+] as const;
+
+export const CONSULTANCY_SERVICES = [
+  {
+    num: '01',
+    title: 'Company Formation Advice',
+    description: 'A simple walk-through of your formation options and what each one involves.',
+    topic: 'Company formation advice',
+  },
+  {
+    num: '02',
+    title: 'Licence Guidance',
+    description: 'Help choosing the licence type and business activities that match your plans.',
+    topic: 'Company formation advice',
+  },
+  {
+    num: '03',
+    title: 'Setup Cost Assessment',
+    description: 'A realistic picture of the costs to plan for in your first year.',
+    topic: 'Company formation advice',
+  },
+  {
+    num: '04',
+    title: 'Free Zone or Mainland Advice',
+    description: 'A written recommendation on the structure that suits your business.',
+    topic: 'Free Zone vs Mainland',
+  },
+  {
+    num: '05',
+    title: 'Business Plan Check',
+    description: 'Honest feedback on your business plan and numbers.',
+    topic: 'Business planning',
+  },
+  {
+    num: '06',
+    title: 'Market Entry Advice',
+    description: 'Practical tips on entering the UAE market and finding first clients.',
+    topic: 'Business planning',
+  },
+  {
+    num: '07',
+    title: 'Tax Advice Session',
+    description: 'Corporate tax and VAT explained for your business model.',
+    topic: 'Tax advisory',
+  },
+  {
+    num: '08',
+    title: 'Bank Readiness Check',
+    description: 'A review of the documents banks usually ask for.',
+    topic: 'Banking guidance',
+  },
+] as const;
+
+export const CONSULTANCY_WHY_POINTS = [
+  'We keep it simple and skip the jargon',
+  "We tell you what fits, even when it's the cheaper option",
+  'You get your next steps in writing',
+  'One advisor from first call to follow-up',
+] as const;
+
+export const CONSULTANCY_WHO_WE_HELP = [
+  'First-time founders moving to or starting in the UAE',
+  'Freelancers and consultants working with clients abroad',
+  'Small businesses opening a UAE base',
+] as const;
+
+export const TAX_CORPORATE_POINTS = [
+  'Profit up to AED 375,000 is taxed at 0%, and profit above that at 9%',
+  'Free zone companies can keep 0% on qualifying income if they meet the rules',
+  'Good records from day one save problems later',
+] as const;
+
+export const TAX_VAT_POINTS = [
+  'When your turnover reaches the VAT threshold',
+  'How VAT changes your prices and invoices',
+  'What to keep ready for VAT returns',
+] as const;
+
+export const BANKING_OPTIONS = [
   {
     name: 'Wio Business',
-    category: 'Digital Multi-Currency Bank',
-    timeline: '2–5 Business Days post-EID',
-    minBalance: 'AED 0–3,000 tier dependent',
-    bestFor: 'Solo founders, SaaS & digital consultancies',
-    criteria: [
-      'Valid UAE Trade License, MOA & Share Certificate',
-      'Active UAE Emirates ID & UAE mobile number for biometric KYC',
-      'Clear digital business profile, domain email & website',
+    category: 'Digital Business Account',
+    timeline: 'Varies by bank',
+    minBalance: 'Varies by bank',
+    bestFor: 'Digital-first founders, solo consultants and service businesses.',
+    highlights: [
+      'App-based day-to-day account management',
+      'Multi-currency capability depending on plan',
+      'Straightforward onboarding once business documents are aligned',
     ],
   },
   {
     name: 'Mashreq NeoBiz',
-    category: 'Tier-1 SME Digital Banking',
-    timeline: '5–10 Business Days',
-    minBalance: 'AED 25,000 average monthly balance',
-    bestFor: 'SMEs seeking Tier-1 clearing & trade finance',
-    criteria: [
-      '6-month personal bank statements for all 25%+ UBOs',
-      'Projected annual turnover, supplier & client country matrix',
-      'Proof of existing contracts or domain-verified pipeline',
+    category: 'SME Digital Banking',
+    timeline: 'Varies by bank',
+    minBalance: 'Varies by bank',
+    bestFor: 'Growing SMEs looking for established UAE clearing and digital tools.',
+    highlights: [
+      'Built around SMEs and early-stage companies',
+      'Clear explanation of expected turnover and counterparties helps',
+      'Reviews personal and business history as part of standard checks',
     ],
   },
   {
-    name: 'RAKBANK Business',
-    category: 'Commercial & Trading Desk',
-    timeline: '7–14 Business Days',
-    minBalance: 'AED 25,000–50,000 tier dependent',
-    bestFor: 'General trading, import/export & Mainland LLCs',
-    criteria: [
-      'Comprehensive UBO source-of-wealth & source-of-funds dossier',
-      'Commercial invoices, bills of lading, or Ejari tenancy (for Mainland)',
-      'In-person or video relationship manager compliance review',
+    name: 'RAKBANK',
+    category: 'Traditional & Commercial Banking',
+    timeline: 'Varies by bank',
+    minBalance: 'Varies by bank',
+    bestFor: 'Trading businesses, Mainland companies and higher-volume operations.',
+    highlights: [
+      'Established branch and relationship-based business banking',
+      'Helpful for businesses needing broader commercial banking products',
+      'Often asks for detailed background on suppliers and clients',
     ],
   },
+] as const;
+
+export const BANKING_DOCUMENTS = [
+  'Valid passport',
+  'Company documents',
+  'Proof of address',
+  'Recent personal bank statements',
+  'A short note on your business and where your clients are',
+] as const;
+
+export const DEFAULT_BLOG_POSTS: BlogPost[] = [
+  {
+    id: 'free-zone-or-mainland-simple-version',
+    title: 'Free Zone or Mainland? The Simple Version',
+    slug: 'free-zone-or-mainland-simple-version',
+    category: 'Structure Guide',
+    readTime: '4 min read',
+    author: 'SimplyBizNest Advisory Desk',
+    publishedAt: 'December 2026',
+    excerpt:
+      'A plain-English look at the differences between a Free Zone and a Mainland company — starting with where your customers actually are.',
+    content: `Choosing between a Free Zone and a Mainland company sounds complicated, but it usually comes down to four straightforward questions.\n\n1. Where will most of your customers be?\nIf you plan to sell directly to customers across the UAE — including consumers or government bodies — Mainland is usually the clearer fit. If most of your clients are outside the UAE or other businesses, a Free Zone is often simpler.\n\n2. Do you need a shop, warehouse or real office?\nPhysical retail spaces, warehouses and larger onshore teams generally suit Mainland. Remote founders, consultants and digital businesses often prefer Free Zone flexi-desk arrangements.\n\n3. Which business activities will you need?\nEvery business activity fits differently depending on the authority. Matching your real day-to-day work to the right activity description prevents problems later when speaking with banks.\n\n4. How many people will you hire in the first two years?\nThinking ahead about team size helps you compare realistic office requirements and structure options before you commit.`,
+    visible: true,
+  },
+  {
+    id: 'uae-corporate-tax-new-businesses',
+    title: 'UAE Corporate Tax for New Businesses',
+    slug: 'uae-corporate-tax-new-businesses',
+    category: 'Tax Basics',
+    readTime: '5 min read',
+    author: 'SimplyBizNest Advisory Desk',
+    publishedAt: 'December 2026',
+    excerpt:
+      'How corporate tax works for Mainland and Free Zone businesses in plain words, plus why keeping tidy records from day one matters.',
+    content: `Tax rules in the UAE are simpler than many first-time founders expect, as long as you understand the basics before you begin.\n\nCorporate Tax in Plain Words\nProfit up to AED 375,000 is taxed at 0%, and profit above that is taxed at 9%. Free Zone companies can keep 0% on qualifying income if they meet the rules; other income is taxed at 9%.\n\nVAT in Plain Words\nVAT depends on your turnover reaching the statutory threshold. It is worth understanding early how VAT affects your pricing, how your invoices should look, and what paperwork to keep tidy so nothing catches you off guard.\n\nWhy Day-One Records Matter\nKeep every invoice, receipt, contract and bank statement organised from your very first month. Clean bookkeeping makes tax conversations straightforward and saves time when your business grows.\n\nNote: Tax figures should always be confirmed with a qualified tax advisor for your specific business model.`,
+    visible: true,
+  },
+  {
+    id: 'what-uae-banks-ask-for-and-why',
+    title: 'What UAE Banks Ask For, and Why',
+    slug: 'what-uae-banks-ask-for-and-why',
+    category: 'Banking Guide',
+    readTime: '4 min read',
+    author: 'SimplyBizNest Advisory Desk',
+    publishedAt: 'December 2026',
+    excerpt:
+      'Why banks review your personal history, business description and client list — and the five things to prepare before you speak with a bank.',
+    content: `When founders plan to open a business bank account in the UAE, most delays happen simply because information is missing or unclear. Banks are required to understand who owns the business, how money comes in, and who you plan to pay.\n\nDocuments Banks Usually Ask For\n- A valid passport\n- Your company documents\n- Proof of address\n- Recent personal bank statements\n- A short note on your business and where your clients are\n\nKeeping Your Story Consistent\nMake sure the activity described in your company paperwork matches your website and the short note you give the bank. Explain plainly what you sell, which countries your clients are based in, and what kind of monthly activity you expect.\n\nImportant Reminder\nFinal account approval always rests with the bank, under its own checks. SimplyBizNest gives guidance and helps you prepare; it does not guarantee approval.`,
+    visible: true,
+  },
+  {
+    id: 'five-questions-before-you-start',
+    title: '5 Questions to Answer Before You Start',
+    slug: 'five-questions-before-you-start',
+    category: 'Getting Started',
+    readTime: '3 min read',
+    author: 'SimplyBizNest Advisory Desk',
+    publishedAt: 'December 2026',
+    excerpt:
+      'Five quick questions to work through before choosing a structure, picking a business activity or planning your first year in the UAE.',
+    content: `Before committing time or money to any UAE setup, spend twenty minutes writing down honest answers to these five questions.\n\n1. What exactly will your business sell, and how do you earn revenue?\nBeing clear on whether you provide consulting, software, e-commerce, creative work or physical goods keeps every decision simple.\n\n2. Where will your first clients live?\nLocal UAE consumers, global B2B clients, or a mix of both? Your customer base shapes whether Mainland or a Free Zone makes more sense.\n\n3. Do you need a physical workspace right away?\nAsk yourself whether a real office, retail storefront or warehouse is genuinely needed in year one, or if a simpler workspace fits.\n\n4. What does your first 12 months of costs look like?\nLook beyond day one. Plan for workspace, ongoing accounting, banking expectations and any team expansion before deciding.\n\n5. How will you present your business to a bank?\nHave a clear website, a professional domain email and a short summary of your background and clients ready early.`,
+    visible: true,
+  },
 ];
-
-export function getSyncedFaqs(
-  pricing: Pick<SiteConfig, 'zeroVisaPriceAed' | 'oneVisaPriceAed' | 'mainlandPriceAed'> = DEFAULT_SITE_CONFIG
-) {
-  const zeroTotal = pricing.zeroVisaPriceAed || PACKAGE_PRICING.zeroVisa.year1TotalAed;
-  const zeroService = PACKAGE_PRICING.zeroVisa.serviceFeeAed;
-  const zeroGovt = Math.max(0, zeroTotal - zeroService);
-
-  const oneTotal = pricing.oneVisaPriceAed || PACKAGE_PRICING.oneVisa.year1TotalAed;
-  const oneService = PACKAGE_PRICING.oneVisa.serviceFeeAed;
-  const oneGovt = Math.max(0, oneTotal - oneService);
-
-  const mainlandTotal = pricing.mainlandPriceAed || PACKAGE_PRICING.mainland.year1TotalAed;
-  const mainlandService = PACKAGE_PRICING.mainland.serviceFeeAed;
-  const mainlandGovt = Math.max(0, mainlandTotal - mainlandService);
-
-  return [
-    {
-      q: `What is actually included in the AED ${zeroTotal.toLocaleString()} Free Zone and AED ${mainlandTotal.toLocaleString()} Dubai Mainland packages?`,
-      a: `Every SimplyBizNest quote separates exact Government/Authority tariffs from our VIP Express Desk service fee. The AED ${zeroTotal.toLocaleString()} Zero-Visa Free Zone package covers AED ${zeroGovt.toLocaleString()} in authority license/registration fees plus AED ${zeroService.toLocaleString()} for end-to-end filing, MOA drafting, and KYC banking prep. The 1-Visa Resident Free Zone package is AED ${oneTotal.toLocaleString()} (AED ${oneGovt.toLocaleString()} authority & immigration fees + AED ${oneService.toLocaleString()} service charge), and Dubai Mainland DET starts at AED ${mainlandTotal.toLocaleString()} (AED ${mainlandGovt.toLocaleString()} DET government & TASHEEL fees + AED ${mainlandService.toLocaleString()} service charge).`,
-    },
-    {
-      q: 'How fast can I get my UAE Trade License with the VIP Express Desk?',
-      a: 'Once your passport KYC and trade name choices are submitted, digital e-licenses for Express Free Zones are typically issued within 48 hours to 3 working days. Dubai Mainland DET instant-license structures can be registered within 24 to 72 hours.',
-    },
-    {
-      q: 'Are Year 2 renewal costs inflated or marked up later?',
-      a: `No. We publish Year 2 authority renewal caps upfront before you incorporate (AED ${PACKAGE_PRICING.zeroVisa.year2RenewalAed.toLocaleString()} / yr for 0-Visa Free Zone, AED ${PACKAGE_PRICING.oneVisa.year2RenewalAed.toLocaleString()} / yr for 1-Visa Resident renewal/admin, and AED ${PACKAGE_PRICING.mainland.year2RenewalAed.toLocaleString()} / yr for Dubai Mainland DET excluding optional physical Ejari). There are zero hidden sponsor fees.`,
-    },
-    {
-      q: 'Does SimplyBizNest guarantee 100% UAE corporate bank account approval?',
-      a: 'No ethical formation firm can legally guarantee a bank decision—final KYC approval always rests with the regulated UAE financial institution. Instead, our banking desk audits your UBO background, website, activity code, and 6-month statements before introduction to Wio Business, Mashreq NeoBiz, or RAKBANK to prevent avoidable rejections.',
-    },
-    {
-      q: 'Do I need to fly to Dubai if I choose the 0-Visa or 1-Visa setup?',
-      a: `For 0-Visa company formation (AED ${zeroTotal.toLocaleString()}), everything—from trade name reservation to e-license issuance—is completed 100% remotely. If you select the 1-Visa Resident package (AED ${oneTotal.toLocaleString()}), estimated entry permit / e-visa processing takes 3 to 5 working days; once issued, you visit Dubai to complete your medical fitness test and Emirates ID biometrics, after which final Emirates ID issuance takes additional authority processing time.`,
-    },
-  ];
-}
-
-export const DEFAULT_FAQS = getSyncedFaqs();
 
 export const DEFAULT_INVENTORY_SEED: Omit<InventorySlot, 'id'>[] = [
   {
@@ -289,15 +529,7 @@ export const DEFAULT_INVENTORY_SEED: Omit<InventorySlot, 'id'>[] = [
     lowThreshold: 5,
   },
   {
-    name: '2-Year Investor Visa VIP Medical Slots',
-    category: 'Visa Quota',
-    jurisdiction: 'UAE Immigration',
-    availableSlots: 19,
-    totalSlots: 30,
-    lowThreshold: 6,
-  },
-  {
-    name: 'Wio & Mashreq Pre-KYC Banking Desk',
+    name: 'Wio & Mashreq Banking Guidance Slots',
     category: 'Banking Desk',
     jurisdiction: 'UAE Banking',
     availableSlots: 4,
@@ -312,73 +544,77 @@ export const LEGAL_DOCUMENTS: Record<
 > = {
   privacy: {
     title: 'Privacy Policy',
-    subtitle: 'Data Stewardship & Client Confidentiality — simplybiznest.com',
+    subtitle: 'How SimplyBizNest handles your enquiry details',
     sections: [
       {
-        heading: '1. Scope & Data Controller',
-        body: 'simplybiznest.com operates as a digital UAE company formation and corporate advisory platform. Personal contact data submitted through our Instant Setup Cost Calculator or WhatsApp Formation Chatbot is encrypted in transit and isolated in restricted administrative records.',
+        heading: '1. What we collect',
+        body: 'When you contact SimplyBizNest through our consultation form, free tax check, bank document review request or guide download, we collect the contact details you choose to share — such as your name, email address, WhatsApp number, topic and message.',
       },
       {
-        heading: '2. Zero-PII Public Tracking Architecture',
-        body: 'Our Live Application Progress Tracker operates on an isolated non-PII status projection keyed strictly by your unique SBN reference ID. Your full name, WhatsApp number, and email address are never exposed on public tracking endpoints.',
+        heading: '2. How we use your details',
+        body: "We'll only use your details to contact you about your enquiry, send the guide you requested, or follow up on your free 30-minute consultation. We do not sell your personal information.",
       },
       {
-        heading: '3. Regulatory KYC Retention & Contact',
-        body: 'Documents shared for UAE Free Zone, DET Mainland, or corporate banking KYC compliance are retained strictly for statutory filing and anti-money-laundering verification. For privacy inquiries or deletion requests, email info@simplybiznest.com.',
+        heading: '3. Data access and removal',
+        body: `If you would like to update or delete the details you shared with us, email ${SITE_EMAIL}.`,
       },
     ],
   },
   terms: {
     title: 'Terms of Service',
-    subtitle: 'Engagement Scope & Formation Mandate — simplybiznest.com',
+    subtitle: 'Scope of business consultancy information — SimplyBizNest',
     sections: [
       {
-        heading: '1. Advisory & Filing Mandate',
-        body: 'simplybiznest.com provides corporate structuring, activity selection, government portal submission, residency visa coordination, and banking KYC preparation across UAE Free Zones and Dubai Mainland.',
+        heading: '1. Business Consultancy Only',
+        body: 'SimplyBizNest is a private business consultancy. We provide plain-English guidance on UAE business structures, company formation options, business planning, tax concepts and banking preparation. We are not a government office and do not issue licences, visas or official documents.',
       },
       {
-        heading: '2. Fee Estimates & Government Tariffs',
-        body: 'Quotes calculated online reflect current 2026 UAE authority fee schedules. Final statutory invoices are locked upon passport KYC verification and exact business activity code approval by the relevant registrar.',
+        heading: '2. Independent Decisions',
+        body: 'Any setup cost assessment or written summary provided during or after a consultation is for planning purposes. Final decisions on licences, visas and regulatory approvals belong strictly to the relevant UAE authorities, and final bank account approval always rests with the bank under its own checks.',
       },
       {
-        heading: '3. Client Responsibilities',
-        body: 'Applicants warrant that all passport copies, source-of-funds statements, and UBO disclosures submitted are authentic and accurate. Inquiries regarding engagement terms may be directed to info@simplybiznest.com.',
+        heading: '3. Contact',
+        body: `Questions about these terms may be sent to ${SITE_EMAIL}.`,
       },
     ],
   },
   refund: {
     title: 'Refund Policy',
-    subtitle: 'Transparent Government Disbursement & Service Fee Rules',
+    subtitle: 'Consultations and advisory engagements — SimplyBizNest',
     sections: [
       {
-        heading: '1. Before Government Submission',
-        body: 'If you cancel your formation mandate prior to trade name reservation or government portal fee disbursement, 100% of unspent authority fees and advisory retainers—less a standard AED 500 KYC compliance review fee—are refundable within 10 business days.',
+        heading: '1. Free Initial Consultation',
+        body: "Your first 30-minute consultation, free tax check, free bank document review and UAE Business Starter Guide are provided free of charge with no obligation.",
       },
       {
-        heading: '2. Statutory Authority Disbursements',
-        body: 'Once UAE Free Zone, Dubai DET, or ICP/GDRFA immigration fees have been remitted to a government registrar on your behalf, those third-party government tariffs are non-refundable under UAE authority rules.',
+        heading: '2. Paid Advisory Engagements',
+        body: 'Where a separate written consultancy agreement is entered into for ongoing advisory work, refund terms are set out clearly in that engagement letter prior to payment.',
       },
       {
-        heading: '3. Banking Approval Disclaimer',
-        body: 'Corporate bank account approval rests solely with regulated UAE financial institutions. Refund claims are reviewed via info@simplybiznest.com.',
+        heading: '3. Questions',
+        body: `For any billing or cancellation enquiry, contact ${SITE_EMAIL}.`,
       },
     ],
   },
   disclaimer: {
     title: 'Legal Disclaimer',
-    subtitle: 'Regulatory Notice — simplybiznest.com',
+    subtitle: 'Important notice — SimplyBizNest',
     sections: [
       {
-        heading: '1. Informational & Structuring Guidance',
-        body: 'Content published across simplybiznest.com—including our 10-page Proposal Booklet PDF, Regulatory Guides, and WhatsApp Formation Chatbot—is provided for corporate structuring and planning purposes and does not constitute formal legal or tax representation.',
+        heading: '1. Private Business Consultancy',
+        body: SITE_DISCLAIMER,
       },
       {
-        heading: '2. Independent Regulatory Authorities',
-        body: 'All trade licenses, establishment cards, and residency visas are issued exclusively by the respective UAE Free Zone Authorities, Dubai Department of Economy & Tourism (DET), and Federal Authority for Identity, Citizenship, Customs & Port Security (ICP).',
+        heading: '2. General Information Only',
+        body: 'Guides, tax explanations and comparison tables on this website are written in plain language for general planning and should not be treated as formal legal or regulated tax advice. Tax figures and thresholds should be confirmed with a qualified tax advisor for your circumstances.',
       },
       {
-        heading: '3. Official Digital Correspondence',
-        body: 'Official correspondence and documentation requests are conducted exclusively through https://simplybiznest.com and info@simplybiznest.com.',
+        heading: '3. Banking Independence',
+        body: 'Final account approval always rests with the bank, under its own checks. SimplyBizNest gives guidance and helps you prepare; it does not guarantee approval.',
+      },
+      {
+        heading: '4. Official Contact Details',
+        body: `Official correspondence is handled via ${SITE_EMAIL} and our Dubai office at ${OFFICE_ADDRESS}.`,
       },
     ],
   },

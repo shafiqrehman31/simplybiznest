@@ -1,4 +1,7 @@
-export async function downloadBookletPdf(url: string, filename = 'simplybiznest-booklet.pdf'): Promise<void> {
+export async function downloadBookletPdf(
+  url: string,
+  filename = 'simplybiznest-uae-starter-guide.pdf'
+): Promise<void> {
   const response = await fetch(url, {
     method: 'GET',
     headers: {

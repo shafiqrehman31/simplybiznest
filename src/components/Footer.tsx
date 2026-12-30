@@ -1,7 +1,17 @@
-import { FileDown, Mail, MessageCircle } from 'lucide-react';
-import { DEFAULT_FOOTER_LOGO, DEFAULT_SITE_CONFIG } from '../data/defaults';
-import { buildWhatsAppUrl } from '../lib/whatsapp';
-import { NavMenuItem, SiteConfig } from '../types';
+import { FileDown, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import {
+  DEFAULT_FOOTER_LOGO,
+  DEFAULT_SITE_CONFIG,
+  LEGAL_LINE,
+  MENU_LINKS,
+  OFFICE_ADDRESS,
+  OFFICE_HOURS,
+  SITE_DISCLAIMER,
+  SITE_EMAIL,
+} from '../data/defaults';
+import { downloadBookletPdf } from '../lib/downloadPdf';
+import { buildWhatsAppUrl, formatWhatsAppDisplay } from '../lib/whatsapp';
+import { SiteConfig } from '../types';
 
 function sanitizeExternalUrl(raw?: string): string | null {
   const val = (raw || '').trim();
@@ -13,20 +23,12 @@ function sanitizeExternalUrl(raw?: string): string | null {
 
 interface FooterProps {
   config: SiteConfig;
-  navItems: NavMenuItem[];
-  onNavigate: (slug: string) => void;
-  onJumpToSection: (sectionId: string) => void;
+  onNavigate: (slug: string, options?: { topic?: string }) => void;
 }
 
-export function Footer({ config, navItems, onNavigate, onJumpToSection }: FooterProps) {
-  const visibleNav = navItems
-    .filter((item) => item.visible)
-    .sort((a, b) => a.order - b.order);
-
-  const waUrl = buildWhatsAppUrl({
-    phone: config.whatsappNumber,
-    section: 'UAE Company Formation Consultation',
-  });
+export function Footer({ config, onNavigate }: FooterProps) {
+  const whatsappDisplay = formatWhatsAppDisplay(config.whatsappNumber);
+  const waUrl = buildWhatsAppUrl({ phone: config.whatsappNumber });
 
   const rawSocialChannels = [
     {
@@ -63,24 +65,26 @@ export function Footer({ config, navItems, onNavigate, onJumpToSection }: Footer
 
   const hasConfiguredSocial = rawSocialChannels.some((ch) => Boolean(ch.url));
   const activeSocials = hasConfiguredSocial
-    ? rawSocialChannels.filter((ch): ch is (typeof rawSocialChannels)[number] & { url: string } => Boolean(ch.url))
+    ? rawSocialChannels.filter(
+        (ch): ch is (typeof rawSocialChannels)[number] & { url: string } => Boolean(ch.url)
+      )
     : rawSocialChannels.map((ch) => ({ ...ch, url: ch.fallbackUrl }));
 
   return (
-    <footer className="bg-[#0C1A38] text-white border-t border-[#1F65ED]/30 pb-24 md:pb-0">
+    <footer className="bg-[#0C1A38] text-white border-t border-[#1F65ED]/30 pb-20 md:pb-0">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Column 1: Brand Lockup & Social Icons */}
           <div>
             <img
               src={config.footerLogoUrl || DEFAULT_FOOTER_LOGO}
-              alt={config.siteName}
+              alt="SimplyBizNest"
               referrerPolicy="no-referrer"
-              className="h-24 sm:h-28 w-auto max-w-[260px] object-contain"
+              className="h-20 sm:h-24 w-auto max-w-[230px] object-contain"
             />
             <p className="mt-4 text-sm text-[#CBD5E1] leading-relaxed">
-              SimplyBizNest VIP Express Desk for UAE Free Zone and Dubai Mainland DET company
-              formation, transparent government-vs-service fee splits, and KYC banking readiness.
+              Plain, step-by-step business consultancy for founders who want starting a business in
+              the UAE explained simply.
             </p>
             <ul className="mt-5 flex flex-wrap items-center gap-2.5" aria-label="Social Media Channels">
               {activeSocials.map((ch) => (
@@ -89,7 +93,7 @@ export function Footer({ config, navItems, onNavigate, onJumpToSection }: Footer
                     href={ch.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`${config.siteName} on ${ch.label}`}
+                    aria-label={`SimplyBizNest on ${ch.label}`}
                     title={ch.label}
                     className="w-9 h-9 rounded-lg border border-white/15 bg-white/5 hover:bg-[#1F65ED] hover:border-[#1F65ED] text-[#CBD5E1] hover:text-white inline-flex items-center justify-center transition-colors"
                   >
@@ -126,100 +130,117 @@ export function Footer({ config, navItems, onNavigate, onJumpToSection }: Footer
             </ul>
           </div>
 
-          {/* Column 2: Navigation */}
+          {/* Column 2: Pages */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#93C5FD] mb-4">
-              Navigation
+              Pages
             </h3>
             <ul className="space-y-2.5 text-sm">
-              {visibleNav.map((item) => (
+              {MENU_LINKS.map((item) => (
                 <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(item.slug)}
+                  <a
+                    href={item.path}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(item.slug);
+                    }}
                     className="text-[#CBD5E1] hover:text-white transition-colors"
                   >
                     {item.title}
-                  </button>
+                  </a>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Column 3: Express Tools */}
+          {/* Column 3: Free Resources */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#93C5FD] mb-4">
-              VIP Express Tools
+              Free Offers
             </h3>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <button
                   type="button"
-                  onClick={() => onJumpToSection('hero-express-form')}
+                  onClick={() => onNavigate('contact')}
                   className="text-[#CBD5E1] hover:text-white transition-colors"
                 >
-                  Instant Quote Form
+                  Free 30-Minute Consultation
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => onJumpToSection('pricing-breakdown')}
+                  onClick={() => onNavigate('tax-advisory')}
                   className="text-[#CBD5E1] hover:text-white transition-colors"
                 >
-                  Govt vs. Service Fee Split
+                  Free Tax Check
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => onJumpToSection('tracker')}
+                  onClick={() => onNavigate('banking-guidance')}
                   className="text-[#CBD5E1] hover:text-white transition-colors"
                 >
-                  Live Application Tracker
+                  Free Bank Document Review
                 </button>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onJumpToSection('pre-footer-pdf')}
+                <a
+                  href="/api/booklet.pdf"
+                  download="simplybiznest-uae-starter-guide.pdf"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void downloadBookletPdf('/api/booklet.pdf');
+                  }}
                   className="inline-flex items-center gap-1.5 text-white font-medium hover:text-[#93C5FD] transition-colors"
                 >
-                  <FileDown className="w-4 h-4 text-[#1F65ED]" />
-                  <span>2026 UAE Setup Guide (PDF)</span>
-                </button>
+                  <FileDown className="w-4 h-4 text-[#93C5FD] shrink-0" />
+                  <span>Download the Free Guide</span>
+                </a>
               </li>
             </ul>
           </div>
 
-          {/* Column 4: Direct WhatsApp Desk & Legal */}
+          {/* Column 4: Contact & Legal */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#93C5FD] mb-4">
-              Direct Advisory Desk
+              Contact Us
             </h3>
-            <div className="space-y-3">
+            <div className="space-y-3 text-sm">
               <a
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1F65ED] hover:bg-[#1750c4] text-white text-sm font-bold transition-colors"
               >
-                <MessageCircle className="w-4 h-4" />
-                <span>Talk to an Expert</span>
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>Chat on WhatsApp</span>
               </a>
-              <div>
-                <a
-                  href={`mailto:${config.contactEmail}`}
-                  className="inline-flex items-center gap-2 text-sm text-[#CBD5E1] hover:text-white transition-colors"
-                >
-                  <Mail className="w-4 h-4 text-[#93C5FD]" />
-                  <span>{config.contactEmail}</span>
+              <div className="flex items-center gap-2 text-[#CBD5E1]">
+                <Phone className="w-4 h-4 text-[#93C5FD] shrink-0" />
+                <a href={`tel:${config.whatsappNumber}`} className="hover:text-white font-mono">
+                  {whatsappDisplay}
                 </a>
+              </div>
+              <div className="flex items-center gap-2 text-[#CBD5E1]">
+                <Mail className="w-4 h-4 text-[#93C5FD] shrink-0" />
+                <a href={`mailto:${SITE_EMAIL}`} className="hover:text-white">
+                  {SITE_EMAIL}
+                </a>
+              </div>
+              <div className="flex items-start gap-2 text-xs text-white leading-relaxed">
+                <MapPin className="w-4 h-4 text-[#93C5FD] shrink-0 mt-0.5" />
+                <span>
+                  {OFFICE_ADDRESS}
+                  <span className="block text-[#94A3B8] mt-1">{OFFICE_HOURS}</span>
+                </span>
               </div>
             </div>
 
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#93C5FD] mt-6 mb-2.5">
-              Legal &amp; Compliance
+              Legal
             </h4>
             <ul className="grid grid-cols-2 gap-y-2 gap-x-4 text-xs text-[#CBD5E1]">
               <li>
@@ -263,26 +284,33 @@ export function Footer({ config, navItems, onNavigate, onJumpToSection }: Footer
         </div>
 
         <div className="mt-10 pt-6 border-t border-white/15 space-y-2 text-xs text-[#94A3B8]">
-          <p>
-            Simply Biz Nest is a Trading Style of ATMOSAN LIMITED Company Number-12690000
-          </p>
+          <p>{LEGAL_LINE}</p>
+          <p>{SITE_DISCLAIMER}</p>
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2">
-            <p>© {new Date().getFullYear()} SimplyBizNest ({config.siteName}). All rights reserved.</p>
-            <p>Digital UAE Corporate Advisory · {config.contactEmail}</p>
+            <p>© {new Date().getFullYear()} SimplyBizNest. All rights reserved.</p>
+            <p>{SITE_EMAIL}</p>
           </div>
         </div>
       </div>
 
-      {/* Sticky Mobile WhatsApp Bar */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-4 py-2.5 shadow-[0_-4px_16px_rgba(12,26,56,0.08)]">
+      {/* Sticky Mobile CTA Bar */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] px-4 py-2.5 shadow-[0_-4px_16px_rgba(12,26,56,0.08)] flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => onNavigate('contact')}
+          className="flex-1 h-11 px-4 rounded-lg bg-[#1F65ED] hover:bg-[#1750c4] text-white font-bold text-sm flex items-center justify-center"
+        >
+          Get Free Advice
+        </button>
         <a
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-full h-11 px-4 rounded-lg bg-[#1F65ED] hover:bg-[#1750c4] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm"
+          aria-label="Chat on WhatsApp"
+          className="h-11 px-4 rounded-lg bg-[#0C1A38] text-white font-bold text-sm inline-flex items-center justify-center gap-1.5 shrink-0"
         >
-          <MessageCircle className="w-4 h-4 shrink-0" />
-          <span>Get Instant Quote on WhatsApp</span>
+          <MessageCircle className="w-4 h-4 text-[#93C5FD]" />
+          <span>WhatsApp</span>
         </a>
       </div>
     </footer>

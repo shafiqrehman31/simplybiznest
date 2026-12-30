@@ -138,6 +138,8 @@ export interface ThankYouSubmission {
   fullName?: string;
   email?: string;
   phone?: string;
+  topic?: string;
+  message?: string;
   setupLabel: string;
   jurisdiction?: Jurisdiction;
   activity?: string;
@@ -147,7 +149,6 @@ export interface ThankYouSubmission {
   year2RenewalAed?: number;
   emailDelivered: boolean;
   emailNotice: string;
-  source: 'hero' | 'calculator' | 'chatbot' | 'guide';
+  source: 'hero' | 'calculator' | 'chatbot' | 'guide' | 'contact' | 'tax-check' | 'bank-review';
   submittedAt: string;
 }
-

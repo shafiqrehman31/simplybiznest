@@ -44,6 +44,7 @@ function registerFonts(doc: PDFKit.PDFDocument): { regular: string; bold: string
 function drawPageHeader(
   doc: PDFKit.PDFDocument,
   pageNum: number,
+  totalPages: number,
   sectionLabel: string,
   logoPath: string | null,
   fonts: { regular: string; bold: string; mono: string }
@@ -61,14 +62,14 @@ function drawPageHeader(
         .fillColor(WHITE)
         .font(fonts.bold)
         .fontSize(12)
-        .text('simplybiznest.com', 40, 21, { lineBreak: false });
+        .text('SimplyBizNest', 40, 21, { lineBreak: false });
     }
   } else {
     doc
       .fillColor(WHITE)
       .font(fonts.bold)
       .fontSize(12)
-      .text('simplybiznest.com', 40, 21, { lineBreak: false });
+      .text('SimplyBizNest', 40, 21, { lineBreak: false });
   }
 
   doc
@@ -81,7 +82,7 @@ function drawPageHeader(
     .fillColor(WHITE)
     .font(fonts.bold)
     .fontSize(9)
-    .text(`PAGE ${pageNum} OF 10`, doc.page.width - 125, 22, {
+    .text(`PAGE ${pageNum} OF ${totalPages}`, doc.page.width - 125, 22, {
       width: 85,
       align: 'right',
       lineBreak: false,
@@ -105,16 +106,16 @@ function drawPageFooter(
   doc
     .fillColor(MUTED)
     .font(fonts.regular)
-    .fontSize(8.5)
-    .text('simplybiznest.com  |  UAE Company Formation & Corporate Advisory', 40, y, {
-      width: 300,
+    .fontSize(8.25)
+    .text('SimplyBizNest  |  Business Consultancy in Dubai (Advice Only)', 40, y, {
+      width: 320,
       lineBreak: false,
     });
   doc
     .fillColor(COBALT)
     .font(fonts.bold)
-    .fontSize(8.5)
-    .text('info@simplybiznest.com  |  https://simplybiznest.com', 280, y, {
+    .fontSize(8.25)
+    .text('info@simplybiznest.com  |  simplybiznest.com', 280, y, {
       width: doc.page.width - 320,
       align: 'right',
       lineBreak: false,
@@ -140,61 +141,53 @@ function drawSectionHeading(
   return nextY + 14;
 }
 
-function drawTableRows(
+function drawComparisonTable(
   doc: PDFKit.PDFDocument,
   startY: number,
   headers: [string, string, string],
   rows: [string, string, string][],
   fonts: { regular: string; bold: string; mono: string }
 ): number {
-  const colWidths = [205, 195, 115];
+  const colWidths = [135, 190, 190];
   const x0 = 40;
   let y = startY;
 
-  doc.rect(x0, y, 515, 26).fill(NAVY);
-  doc.fillColor(WHITE).font(fonts.bold).fontSize(8.75);
-  doc.text(headers[0], x0 + 10, y + 8, { width: colWidths[0] - 12, lineBreak: false });
-  doc.text(headers[1], x0 + colWidths[0] + 6, y + 8, {
-    width: colWidths[1] - 12,
+  doc.rect(x0, y, 515, 28).fill(NAVY);
+  doc.fillColor(WHITE).font(fonts.bold).fontSize(9);
+  doc.text(headers[0], x0 + 10, y + 9, { width: colWidths[0] - 12, lineBreak: false });
+  doc.text(headers[1], x0 + colWidths[0] + 6, y + 9, { width: colWidths[1] - 12, lineBreak: false });
+  doc.text(headers[2], x0 + colWidths[0] + colWidths[1] + 6, y + 9, {
+    width: colWidths[2] - 14,
     lineBreak: false,
   });
-  doc.text(headers[2], x0 + colWidths[0] + colWidths[1] + 6, y + 8, {
-    width: colWidths[2] - 16,
-    align: 'right',
-    lineBreak: false,
-  });
-  y += 26;
+  y += 28;
 
   rows.forEach((row, idx) => {
+    const rowHeight = 38;
     const bg = idx % 2 === 0 ? WHITE : ICE;
-    doc.rect(x0, y, 515, 26).fill(bg);
-    doc.rect(x0, y, 515, 26).lineWidth(0.5).strokeColor(HAIRLINE).stroke();
+    doc.rect(x0, y, 515, rowHeight).fill(bg);
+    doc.rect(x0, y, 515, rowHeight).lineWidth(0.5).strokeColor(HAIRLINE).stroke();
     doc
       .fillColor(INK)
       .font(fonts.bold)
-      .fontSize(8.5)
-      .text(row[0], x0 + 10, y + 8, { width: colWidths[0] - 12, lineBreak: false });
+      .fontSize(8.75)
+      .text(row[0], x0 + 10, y + 10, { width: colWidths[0] - 14 });
     doc
       .fillColor(MUTED)
       .font(fonts.regular)
-      .fontSize(8.25)
-      .text(row[1], x0 + colWidths[0] + 6, y + 8, {
-        width: colWidths[1] - 12,
-        lineBreak: false,
-      });
-    doc
-      .fillColor(COBALT)
-      .font(fonts.mono)
       .fontSize(8.5)
-      .text(row[2], x0 + colWidths[0] + colWidths[1] + 6, y + 8, {
-        width: colWidths[2] - 16,
-        align: 'right',
-        lineBreak: false,
+      .text(row[1], x0 + colWidths[0] + 6, y + 10, { width: colWidths[1] - 14 });
+    doc
+      .fillColor(MUTED)
+      .font(fonts.regular)
+      .fontSize(8.5)
+      .text(row[2], x0 + colWidths[0] + colWidths[1] + 6, y + 10, {
+        width: colWidths[2] - 14,
       });
-    y += 26;
+    y += rowHeight;
   });
 
-  return y + 14;
+  return y + 16;
 }
 
 function drawBulletList(
@@ -211,33 +204,33 @@ function drawBulletList(
       .fillColor(WHITE)
       .font(fonts.bold)
       .fontSize(8.5)
-      .text('>', 44.5, y + 4.5, { lineBreak: false });
+      .text('•', 44.5, y + 3.5, { lineBreak: false });
     doc.restore();
 
     doc.fillColor(NAVY).font(fonts.bold).fontSize(10.5).text(item.title, 64, y, {
       width: doc.page.width - 104,
     });
-    doc.fillColor(MUTED).font(fonts.regular).fontSize(9.5).text(item.body, 64, doc.y + 2, {
+    doc.fillColor(MUTED).font(fonts.regular).fontSize(9.5).text(item.body, 64, doc.y + 3, {
       width: doc.page.width - 104,
-      lineGap: 2,
+      lineGap: 2.5,
     });
-    y = doc.y + 10;
+    y = doc.y + 12;
     doc
-      .moveTo(64, y - 4)
-      .lineTo(doc.page.width - 40, y - 4)
+      .moveTo(64, y - 5)
+      .lineTo(doc.page.width - 40, y - 5)
       .lineWidth(0.5)
       .strokeColor(HAIRLINE)
       .stroke();
   }
-  return y + 6;
+  return y + 8;
 }
 
-export function generateProposalBookletPdf(pricing: BookletPricing = {}): Promise<Buffer> {
+/**
+ * Generates the Free UAE Business Starter Guide PDF (no prices or fee tables).
+ * Kept under the existing export name for backwards compatibility with server imports.
+ */
+export function generateProposalBookletPdf(_pricing: BookletPricing = {}): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const zeroVisa = pricing.zeroVisaPriceAed ?? 5999;
-    const oneVisa = pricing.oneVisaPriceAed ?? 10500;
-    const mainland = pricing.mainlandPriceAed ?? 10999;
-
     const logoCandidate = path.resolve(
       process.cwd(),
       'public/assets/aistudio/Simply-Biz-Nest-Logo_466db8b5.png'
@@ -248,15 +241,16 @@ export function generateProposalBookletPdf(pricing: BookletPricing = {}): Promis
     );
     const logoPath = fs.existsSync(logoCandidate) ? logoCandidate : null;
     const iconPath = fs.existsSync(iconCandidate) ? iconCandidate : null;
+    const totalPages = 5;
 
     const doc = new PDFDocument({
       size: 'A4',
       margins: { top: 40, bottom: 20, left: 40, right: 40 },
       autoFirstPage: true,
       info: {
-        Title: 'simplybiznest.com - UAE Company Formation Proposal Booklet',
-        Author: 'simplybiznest.com',
-        Subject: '2026 UAE Free Zone & Mainland Formation Guide',
+        Title: 'Free UAE Business Starter Guide | SimplyBizNest',
+        Author: 'SimplyBizNest',
+        Subject: 'Free Zone vs Mainland, corporate tax and bank document basics in plain English',
       },
     });
 
@@ -266,9 +260,7 @@ export function generateProposalBookletPdf(pricing: BookletPricing = {}): Promis
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    // =========================================================
-    // PAGE 1: EXECUTIVE COVER
-    // =========================================================
+    // PAGE 1: COVER
     doc.rect(0, 0, doc.page.width, doc.page.height).fill(NAVY);
     doc.rect(0, 0, 14, doc.page.height).fill(COBALT);
 
@@ -281,195 +273,164 @@ export function generateProposalBookletPdf(pricing: BookletPricing = {}): Promis
           .fillColor(NAVY)
           .font(fonts.bold)
           .fontSize(18)
-          .text('simplybiznest.com', 64, 86, { lineBreak: false });
+          .text('SimplyBizNest', 64, 86, { lineBreak: false });
       }
     } else {
       doc
         .fillColor(NAVY)
         .font(fonts.bold)
         .fontSize(18)
-        .text('simplybiznest.com', 64, 86, { lineBreak: false });
+        .text('SimplyBizNest', 64, 86, { lineBreak: false });
     }
 
     doc
       .fillColor('#93C5FD')
       .font(fonts.bold)
       .fontSize(11)
-      .text('2026 UAE CORPORATE FORMATION DOSSIER', 48, 188, { lineBreak: false });
+      .text('FREE STARTER GUIDE  ·  PLAIN-ENGLISH BRIEFING', 48, 194, { lineBreak: false });
 
     doc
       .fillColor(WHITE)
       .font(fonts.bold)
-      .fontSize(30)
-      .text('UAE Business Setup,\nPricing & Banking Blueprint', 48, 214, {
-        width: 480,
-        lineGap: 4,
-      });
+      .fontSize(31)
+      .text('Free UAE Business\nStarter Guide', 48, 222, { width: 480, lineGap: 5 });
 
     doc
       .fillColor('#CBD5E1')
       .font(fonts.regular)
-      .fontSize(11.5)
+      .fontSize(12)
       .text(
-        'Transparent AED schedules for Dubai Free Zones, Department of Economy & Tourism (DET) Mainland LLCs, residency visas, workspaces, and UAE corporate banking KYC preparation.',
+        'Free Zone vs Mainland, corporate tax and bank documents — explained simply on a few clear pages so you can plan your next step before you commit.',
         48,
-        320,
-        { width: 470, lineGap: 4 }
+        322,
+        { width: 465, lineGap: 4 }
       );
 
-    const coverStats = [
-      { label: 'ZERO-VISA FREE ZONE', value: `AED ${zeroVisa.toLocaleString()}` },
-      { label: '1-VISA ALL-INCLUSIVE', value: `AED ${oneVisa.toLocaleString()}` },
-      { label: 'DUBAI MAINLAND LLC', value: `AED ${mainland.toLocaleString()}` },
+    const topics = [
+      { num: '01', label: 'Free Zone vs Mainland' },
+      { num: '02', label: 'Corporate Tax & VAT Basics' },
+      { num: '03', label: 'Bank Documents Checklist' },
     ];
-    coverStats.forEach((st, idx) => {
+    topics.forEach((item, idx) => {
       const bx = 48 + idx * 168;
-      doc.roundedRect(bx, 430, 156, 78, 6).fill('#132D6B');
-      doc.roundedRect(bx, 430, 156, 78, 6).lineWidth(1).strokeColor(COBALT).stroke();
+      doc.roundedRect(bx, 444, 156, 72, 6).fill('#132D6B');
+      doc.roundedRect(bx, 444, 156, 72, 6).lineWidth(1).strokeColor(COBALT).stroke();
       doc
         .fillColor('#93C5FD')
-        .font(fonts.bold)
-        .fontSize(7.5)
-        .text(st.label, bx + 14, 446, { lineBreak: false });
+        .font(fonts.mono)
+        .fontSize(11)
+        .text(item.num, bx + 14, 460, { lineBreak: false });
       doc
         .fillColor(WHITE)
-        .font(fonts.mono)
-        .fontSize(15.5)
-        .text(st.value, bx + 14, 466, { lineBreak: false });
-      doc
-        .fillColor('#94A3B8')
-        .font(fonts.regular)
-        .fontSize(8)
-        .text('100% Foreign Ownership', bx + 14, 490, { lineBreak: false });
+        .font(fonts.bold)
+        .fontSize(10.5)
+        .text(item.label, bx + 14, 480, { width: 128 });
     });
 
-    // Cover bottom contact plaque (strictly email + URL only)
-    doc.roundedRect(48, 686, 500, 94, 6).fill('#08173A');
-    doc.roundedRect(48, 686, 500, 94, 6).lineWidth(0.75).strokeColor(COBALT).stroke();
+    doc.roundedRect(48, 676, 500, 102, 6).fill('#08173A');
+    doc.roundedRect(48, 676, 500, 102, 6).lineWidth(0.75).strokeColor(COBALT).stroke();
     if (iconPath) {
       try {
-        doc.image(iconPath, 66, 708, { fit: [44, 44] });
+        doc.image(iconPath, 66, 704, { fit: [44, 44] });
       } catch {
-        // ignore
+        // ignore missing icon
       }
     }
     doc
       .fillColor('#93C5FD')
       .font(fonts.bold)
-      .fontSize(9)
-      .text('DIGITAL ADVISORY DESK', 126, 706, { lineBreak: false });
+      .fontSize(8.5)
+      .text('SIMPLYBIZNEST  ·  BUSINESS CONSULTANCY IN DUBAI', 126, 696, { lineBreak: false });
     doc
       .fillColor(WHITE)
       .font(fonts.bold)
-      .fontSize(13)
-      .text('info@simplybiznest.com', 126, 725, { lineBreak: false });
+      .fontSize(12.5)
+      .text('info@simplybiznest.com  ·  +971 52 732 9994', 126, 716, { lineBreak: false });
     doc
       .fillColor('#CBD5E1')
       .font(fonts.regular)
-      .fontSize(11)
-      .text('https://simplybiznest.com', 126, 747, { lineBreak: false });
+      .fontSize(8.5)
+      .text(
+        'SimplyBizNest is a private business consultancy. We are not a government office and do not issue licences, visas or official documents.',
+        126,
+        740,
+        { width: 398, lineGap: 2 }
+      );
 
-    // =========================================================
-    // PAGE 2: UAE JURISDICTION ARCHITECTURE
-    // =========================================================
+    // PAGE 2: FREE ZONE VS MAINLAND
     doc.addPage();
-    drawPageHeader(doc, 2, 'UAE Jurisdiction Architecture', logoPath, fonts);
-    let y = drawSectionHeading(doc, 'Section 01', 'Free Zone vs. Dubai Mainland DET LLC', 76, fonts);
+    drawPageHeader(doc, 2, totalPages, 'Free Zone vs Mainland', logoPath, fonts);
+    let y = drawSectionHeading(
+      doc,
+      'Section 01',
+      'Free Zone or Mainland? The Simple Comparison',
+      76,
+      fonts
+    );
 
     doc
       .fillColor(MUTED)
       .font(fonts.regular)
       .fontSize(10)
       .text(
-        'Choosing the right UAE legal structure ensures clean corporate banking, optimal tax treatment, and zero unnecessary office overheads. Both structures permit 100% foreign shareholding across nearly all commercial and professional activities.',
+        'It mostly comes down to one question: where will your customers be? If you plan to sell across the UAE, Mainland usually makes sense. If you work with clients abroad or other businesses, a Free Zone is often simpler.',
         40,
         y,
         { width: 515, lineGap: 3 }
       );
-    y = doc.y + 16;
+    y = doc.y + 18;
 
-    y = drawTableRows(
+    y = drawComparisonTable(
       doc,
       y,
-      ['Structural Dimension', 'UAE Free Zone Entity', 'Dubai Mainland DET LLC'],
+      ['Factor', 'Dubai Mainland', 'Free Zone'],
       [
-        ['Foreign Ownership', '100% Expat / Corporate', '100% Expat / Corporate'],
-        ['UAE Domestic Market', 'Via distributor or branch', 'Unrestricted direct B2B/B2C'],
-        ['Physical Office Rule', 'Flexi Desk / Virtual included', 'Ejari lease or approved desk'],
-        ['Government Tenders', 'Restricted to select zones', 'Fully eligible across UAE'],
-        ['Visa Quota Scaling', '0 to 6+ visas on Flexi', 'Scales with office sqm'],
-        ['Corporate Tax (9%)', '0% Qualifying Income option', '0% up to AED 375k profit'],
-      ],
-      fonts
-    );
-
-    drawBulletList(
-      doc,
-      [
-        {
-          title: 'When to Select a Free Zone',
-          body: 'Optimal for international SaaS companies, management consultancies, e-commerce brands, holding SPVs, and cross-border service exporters seeking rapid digital incorporation.',
-        },
-        {
-          title: 'When to Select Dubai Mainland (DET)',
-          body: 'Essential if you invoice UAE onshore consumers, open physical retail or hospitality premises, contract directly with UAE federal agencies, or hire a large onshore workforce.',
-        },
-      ],
-      y,
-      fonts
-    );
-    drawPageFooter(doc, fonts);
-
-    // =========================================================
-    // PAGE 3: CORE FORMATION PACKAGES
-    // =========================================================
-    doc.addPage();
-    drawPageHeader(doc, 3, 'Core Formation Packages', logoPath, fonts);
-    y = drawSectionHeading(doc, 'Section 02', 'Transparent Turnkey Formation Schedules', 76, fonts);
-
-    y = drawTableRows(
-      doc,
-      y,
-      ['Package Tier', 'Included Scope & Deliverables', 'Package Total'],
-      [
+        ['Ownership', '100% for most activities', '100% for all activities'],
         [
-          'Zero-Visa Free Zone',
-          'Trade License + MOA + Flexi Desk + Bank Prep',
-          `AED ${zeroVisa.toLocaleString()}`,
+          'Selling inside the UAE',
+          'Anywhere in the UAE, including government tenders',
+          'Mostly B2B and international; local sales usually through a distributor',
         ],
+        ['Office', 'Physical office or virtual Ejari', 'Flexi-desk options'],
         [
-          '1-Visa All-Inclusive',
-          'License + Est. Card + 1 Visa + Medical + EID',
-          `AED ${oneVisa.toLocaleString()}`,
-        ],
-        [
-          'Dubai Mainland DET LLC',
-          'DET Trade License + MOA + Name Approval + Bank',
-          `AED ${mainland.toLocaleString()}`,
-        ],
-        [
-          'Additional Investor Visa',
-          'Entry Permit + Status Change + Medical + EID',
-          'AED 4,550 / visa',
+          'Corporate tax*',
+          '0% up to AED 375,000 profit, 9% above',
+          '0% on qualifying income, 9% on other income',
         ],
       ],
       fonts
     );
 
+    doc
+      .fillColor(MUTED)
+      .font(fonts.regular)
+      .fontSize(8.25)
+      .text(
+        '*Tax figures are general information and should be confirmed with a qualified tax advisor for your specific business.',
+        40,
+        y - 6,
+        { width: 515 }
+      );
+    y = doc.y + 20;
+
     drawBulletList(
       doc,
       [
         {
-          title: 'Itemized Government Fee Clarity',
-          body: 'Every simplybiznest.com proposal separates statutory authority fees, immigration establishment card disbursements, and medical/Emirates ID charges with zero undisclosed renewal surcharges.',
+          title: '1. Where will most of your customers be?',
+          body: 'Focus on whether your buyers are local UAE consumers, government organisations, other UAE companies, or overseas clients.',
         },
         {
-          title: 'Pre-Vetted Activity Code Matching',
-          body: 'Selecting precise ISIC/DET activity codes prevents downstream banking delays. Our team aligns your trade license activities directly with bank risk-appetite guidelines.',
+          title: '2. Do you need a shop, warehouse or real office?',
+          body: 'Physical retail or storage usually points to Mainland. Remote founders and consultants often prefer simpler workspace arrangements.',
         },
         {
-          title: 'Dedicated Digital Document Vault',
-          body: 'Receive certified PDF copies of your Certificate of Incorporation, Share Register, MOA, Lease Agreement, and E-License in a structured compliance bundle.',
+          title: '3. Which business activities will you need?',
+          body: 'Different Free Zones and authorities suit different activities — including Meydan, IFZA, RAKEZ, SHAMS and DMCC.',
+        },
+        {
+          title: '4. How many people will you hire in the first two years?',
+          body: 'Thinking ahead about team size keeps your structure practical as you grow.',
         },
       ],
       y,
@@ -477,248 +438,164 @@ export function generateProposalBookletPdf(pricing: BookletPricing = {}): Promis
     );
     drawPageFooter(doc, fonts);
 
-    // =========================================================
-    // PAGE 4: WORKSPACE & OFFICE SCHEDULES
-    // =========================================================
+    // PAGE 3: CORPORATE TAX & VAT
     doc.addPage();
-    drawPageHeader(doc, 4, 'Workspace & Office Schedules', logoPath, fonts);
-    y = drawSectionHeading(doc, 'Section 03', 'Free Zone Workspaces & Commercial Leases', 76, fonts);
-
-    y = drawTableRows(
+    drawPageHeader(doc, 3, totalPages, 'Tax Basics', logoPath, fonts);
+    y = drawSectionHeading(
       doc,
-      y,
-      ['Workspace Category', 'Facility Specification', 'Annual Tariff'],
-      [
-        ['Flexi Desk / Sustainability', 'Compliant Free Zone shared address', 'From AED 15,000'],
-        ['Dedicated Workstation', 'Reserved desk + mail + meeting room', 'From AED 24,500'],
-        ['Private Serviced Suite', '15-25 sqm lockable office (4-6 visas)', 'From AED 42,000'],
-        ['Mainland DET Ejari Desk', 'Onshore Dubai Business Center Ejari', 'From AED 28,000'],
-        ['Warehouse / Industrial Bay', 'Light industrial or logistics bay', 'Custom Quoted'],
-      ],
+      'Section 02',
+      'UAE Corporate Tax and VAT, in Plain Words',
+      76,
       fonts
     );
 
-    drawBulletList(
+    doc
+      .fillColor(MUTED)
+      .font(fonts.regular)
+      .fontSize(10)
+      .text(
+        'Tax in the UAE is simpler than most founders expect, but there are a few rules every new business should understand early.',
+        40,
+        y,
+        { width: 515, lineGap: 3 }
+      );
+    y = doc.y + 18;
+
+    doc.fillColor(NAVY).font(fonts.bold).fontSize(13).text('Corporate Tax Basics', 40, y);
+    y = doc.y + 10;
+    y = drawBulletList(
       doc,
       [
         {
-          title: 'Banking Compliance & Physical Proof',
-          body: 'UAE corporate banks verify your registered lease or Flexi Desk sustainability certificate during onboarding. All simplybiznest.com workspace tiers satisfy UAE bank physical-presence KYC standards.',
+          title: 'Standard Profit Threshold',
+          body: 'Profit up to AED 375,000 is taxed at 0%, and profit above that at 9%.',
         },
         {
-          title: 'Upgrade Anytime Without Re-Incorporating',
-          body: 'Begin with a cost-efficient Flexi Desk and transition smoothly to a private serviced suite or Ejari commercial floor when your UAE headcount expands.',
+          title: 'Free Zone Qualifying Income',
+          body: 'Free zone companies can keep 0% on qualifying income if they meet the rules; other income is taxed at 9%.',
+        },
+        {
+          title: 'Keep Clean Records From Day One',
+          body: 'Save every invoice, receipt, contract and bank statement from month one. Good records save problems later.',
         },
       ],
       y,
       fonts
     );
+
+    doc.fillColor(NAVY).font(fonts.bold).fontSize(13).text('VAT Basics', 40, y + 6);
+    y = doc.y + 10;
+    y = drawBulletList(
+      doc,
+      [
+        {
+          title: 'When Turnover Reaches the Threshold',
+          body: 'Know what to watch for as your sales grow so VAT obligations never catch you by surprise.',
+        },
+        {
+          title: 'How VAT Changes Your Prices and Invoices',
+          body: 'Plan how pricing, quotes and invoice wording work if VAT applies to your sales.',
+        },
+        {
+          title: 'What to Keep Ready for Returns',
+          body: 'Keep tidy sales records, supplier invoices and proof of business expenses each quarter.',
+        },
+      ],
+      y,
+      fonts
+    );
+
+    doc.roundedRect(40, y + 6, 515, 58, 6).fill(ICE);
+    doc.roundedRect(40, y + 6, 515, 58, 6).lineWidth(0.75).strokeColor(HAIRLINE).stroke();
+    doc
+      .fillColor(INK)
+      .font(fonts.regular)
+      .fontSize(9)
+      .text(
+        'Note: This starter guide explains tax concepts in plain English for planning only. Tax figures and requirements should always be confirmed with a qualified tax advisor for your specific business.',
+        56,
+        y + 20,
+        { width: 483, lineGap: 2.5 }
+      );
     drawPageFooter(doc, fonts);
 
-    // =========================================================
-    // PAGE 5: RESIDENCY VISAS & INSURANCE TIERS
-    // =========================================================
+    // PAGE 4: BANK DOCUMENTS CHECKLIST
     doc.addPage();
-    drawPageHeader(doc, 5, 'Visas, Permits & Insurance', logoPath, fonts);
-    y = drawSectionHeading(doc, 'Section 04', 'UAE Residency Visas, Emirates ID & Insurance', 76, fonts);
-
-    y = drawTableRows(
+    drawPageHeader(doc, 4, totalPages, 'Banking Guidance', logoPath, fonts);
+    y = drawSectionHeading(
       doc,
-      y,
-      ['Immigration / Statutory Item', 'Processing Scope', 'Rate Schedule'],
-      [
-        ['1-Year Investor / Partner Visa', 'Entry permit + status change', 'From AED 1,237'],
-        ['2-Year Free Zone Residence Visa', 'Full 24-month UAE residency', 'From AED 1,973'],
-        ['Establishment Card & File', 'Immigration portal activation', 'AED 1,850'],
-        ['VIP Medical & Emirates ID', 'Express 48-hour biometrics slot', 'AED 1,150'],
-        ['Statutory Health Insurance', 'DHA / DOH basic annual policy', 'From AED 950 / yr'],
-      ],
+      'Section 03',
+      'What UAE Banks Usually Ask For',
+      76,
       fonts
     );
 
-    drawBulletList(
-      doc,
-      [
-        {
-          title: '3 to 5 Working Days In-Country Biometrics',
-          body: 'Once your E-License and Establishment Card are issued, our PRO team schedules your medical fitness screening and Emirates ID biometric appointment prior to arrival.',
-        },
-        {
-          title: 'Dependent Family & Staff Sponsorship',
-          body: 'Active UAE investor visa holders may sponsor spouses, children, and parents subject to standard Ejari accommodation and salary/shareholding criteria.',
-        },
-      ],
-      y,
-      fonts
-    );
-    drawPageFooter(doc, fonts);
-
-    // =========================================================
-    // PAGE 6: MAJOR FREE ZONE DIRECTORY
-    // =========================================================
-    doc.addPage();
-    drawPageHeader(doc, 6, 'UAE Free Zone Directory', logoPath, fonts);
-    y = drawSectionHeading(doc, 'Section 05', 'Compare Leading UAE Free Zone Authorities', 76, fonts);
-
-    y = drawTableRows(
-      doc,
-      y,
-      ['Authority', 'Core Strategic Advantage', 'Indicative Entry'],
-      [
-        ['IFZA Dubai', 'Combine up to 3 activities; rapid issue', 'From AED 12,900'],
-        ['Meydan Free Zone', 'Prime Dubai address; 2,500+ codes', 'From AED 12,500'],
-        ['DMCC (JLT Dubai)', 'Commodities, treasury & Web3 hub', 'From AED 20,500'],
-        ['RAKEZ / Northern Express', 'Cost-efficient remote founder hub', 'From AED 5,999'],
-        ['ADGM (Abu Dhabi)', 'Common-law holding & SPV hub', 'Custom Mandate'],
-      ],
-      fonts
-    );
-
-    drawBulletList(
-      doc,
-      [
-        {
-          title: 'Multi-Jurisdiction Neutrality',
-          body: 'Unlike single-zone agents, simplybiznest.com benchmarks authority renewal costs, banking acceptance rates, and visa fees across Dubai and Northern Emirates zones objectively.',
-        },
-      ],
-      y,
-      fonts
-    );
-    drawPageFooter(doc, fonts);
-
-    // =========================================================
-    // PAGE 7: CORPORATE BANKING & KYC READINESS
-    // =========================================================
-    doc.addPage();
-    drawPageHeader(doc, 7, 'Corporate Banking & KYC', logoPath, fonts);
-    y = drawSectionHeading(doc, 'Section 06', 'Wio Business, Mashreq NeoBiz & RAKBANK KYC', 76, fonts);
-
-    y = drawTableRows(
-      doc,
-      y,
-      ['Banking Partner', 'Ideal Profile & Minimum Balance', 'Typical Timeline'],
-      [
-        ['Wio Business', 'Digital SMEs (AED 0-3,000 tier)', '2-5 Business Days'],
-        ['Mashreq NeoBiz', 'Growth SMEs (AED 25,000 AMB)', '5-10 Business Days'],
-        ['RAKBANK Business', 'Trading & Mainland (AED 25k-50k AMB)', '7-14 Business Days'],
-      ],
-      fonts
-    );
-
-    drawBulletList(
-      doc,
-      [
-        {
-          title: 'UBO & Source-of-Funds Dossier',
-          body: 'Prepare 6 months of personal bank statements, shareholder CV/LinkedIn history, corporate website, and sample supplier/client invoices before opening your bank application.',
-        },
-        {
-          title: 'Activity-to-Website Consistency',
-          body: 'Compliance officers cross-check your Trade License activity wording against your public website and domain email (avoid consumer webmail domains).',
-        },
-      ],
-      y,
-      fonts
-    );
-    drawPageFooter(doc, fonts);
-
-    // =========================================================
-    // PAGE 8: 3-STEP WORKFLOW & LIVE TRACKING
-    // =========================================================
-    doc.addPage();
-    drawPageHeader(doc, 8, 'Digital Onboarding Workflow', logoPath, fonts);
-    y = drawSectionHeading(doc, 'Section 07', '3-Step Digital Incorporation & Live Tracking', 76, fonts);
+    doc
+      .fillColor(MUTED)
+      .font(fonts.regular)
+      .fontSize(10)
+      .text(
+        'The right business bank account depends on what you do, how much you turn over and where your clients are. Founders often compare digital options such as Wio Business and Mashreq NeoBiz alongside traditional banking such as RAKBANK. Requirements, timelines and minimum balances vary by bank.',
+        40,
+        y,
+        { width: 515, lineGap: 3 }
+      );
+    y = doc.y + 18;
 
     y = drawBulletList(
       doc,
       [
         {
-          title: 'Step 01 - Scope Lock & Passport KYC (Day 1)',
-          body: 'Select your jurisdiction, business activity, and visa quota via the simplybiznest.com calculator to receive your unique SBN-XXXXXX tracking reference and upload passport/UBO KYC.',
+          title: 'Valid passport',
+          body: 'Clear, current passport copy for each owner or shareholder.',
         },
         {
-          title: 'Step 02 - Trade Name & E-License Issuance (Days 2-5)',
-          body: 'We submit your trade name reservation, draft and execute digital MOA/Articles, remit statutory fees, and deliver your official UAE Trade License and Share Certificate.',
+          title: 'Company documents',
+          body: 'Your company papers matching the activity you describe to the bank.',
         },
         {
-          title: 'Step 03 - Residency Visa, Emirates ID & Bank Activation (Days 6-14)',
-          body: 'Complete Establishment Card filing, VIP medical & Emirates ID biometrics in Dubai, and submit your pre-audited KYC pack to Wio Business, Mashreq NeoBiz, or RAKBANK.',
+          title: 'Proof of address',
+          body: 'A recent utility bill, tenancy document or official address record.',
+        },
+        {
+          title: 'Recent personal bank statements',
+          body: 'Helps the bank understand your background and normal financial activity.',
+        },
+        {
+          title: 'A short note on your business and where your clients are',
+          body: 'Explain in plain English what you sell, which countries you work with, and how customers pay you.',
         },
       ],
       y,
       fonts
     );
 
-    drawTableRows(
-      doc,
-      y + 4,
-      ['Tracker Milestone', 'Operational Event', 'Visibility'],
-      [
-        ['01. Quote Locked', 'Package parameters & AED fee frozen', 'Live via SBN ID'],
-        ['02. Passport KYC', 'UBO & compliance check completed', 'Live via SBN ID'],
-        ['03. Trade Name', 'Registrar name & initial approval', 'Live via SBN ID'],
-        ['04. E-License Issued', 'Incorporation & License delivered', 'Live via SBN ID'],
-        ['05. Emirates ID & Bank', 'Biometrics & banking KYC submitted', 'Live via SBN ID'],
-        ['06. Active Company', 'IBAN active & statutory files ready', 'Live via SBN ID'],
-      ],
-      fonts
-    );
+    doc.roundedRect(40, y + 6, 515, 76, 6).fill(ICE);
+    doc.roundedRect(40, y + 6, 515, 76, 6).lineWidth(0.75).strokeColor(COBALT).stroke();
+    doc
+      .fillColor(NAVY)
+      .font(fonts.bold)
+      .fontSize(10)
+      .text('Important Banking Notice', 56, y + 20, { lineBreak: false });
+    doc
+      .fillColor(MUTED)
+      .font(fonts.regular)
+      .fontSize(9.5)
+      .text(
+        'Final account approval always rests with the bank, under its own checks. SimplyBizNest gives guidance and helps you prepare; it does not guarantee approval.',
+        56,
+        y + 38,
+        { width: 483, lineGap: 2.5 }
+      );
     drawPageFooter(doc, fonts);
 
-    // =========================================================
-    // PAGE 9: CORPORATE TAX, VAT & COMPLIANCE
-    // =========================================================
+    // PAGE 5: NEXT STEPS & DISCLAIMER
     doc.addPage();
-    drawPageHeader(doc, 9, 'Tax & Regulatory Compliance', logoPath, fonts);
+    drawPageHeader(doc, 5, totalPages, 'Next Steps', logoPath, fonts);
     y = drawSectionHeading(
       doc,
-      'Section 08',
-      'UAE 9% Corporate Tax, Small Business Relief & VAT',
-      76,
-      fonts
-    );
-
-    y = drawTableRows(
-      doc,
-      y,
-      ['Statutory Obligation', 'Applicability Threshold', 'Rate / Action'],
-      [
-        ['FTA Corporate Tax Reg.', 'Mandatory for all UAE companies', 'Required within window'],
-        ['Corporate Tax (Standard)', 'Net profits above AED 375,000', '9% (0% below threshold)'],
-        ['Small Business Relief', 'Gross revenue <= AED 3,000,000', '0% election available'],
-        ['VAT Registration', 'Taxable supplies > AED 375,000 / 12m', '5% standard VAT'],
-        ['UBO & ESR Registers', 'All Free Zone & Mainland entities', 'Annual maintenance'],
-      ],
-      fonts
-    );
-
-    drawBulletList(
-      doc,
-      [
-        {
-          title: 'Qualifying Free Zone Person (QFZP) Advantage',
-          body: 'Free Zone companies meeting economic substance requirements and deriving Qualifying Income from approved transactions can retain a 0% Corporate Tax rate subject to annual audited financials.',
-        },
-        {
-          title: 'Mandatory FTA Registration',
-          body: 'Even entities eligible for 0% Corporate Tax or Small Business Relief must obtain an FTA Corporate Tax TRN to remain compliant and avoid administrative penalties.',
-        },
-      ],
-      y,
-      fonts
-    );
-    drawPageFooter(doc, fonts);
-
-    // =========================================================
-    // PAGE 10: LEGAL DISCLAIMER & ENGAGEMENT DESK
-    // =========================================================
-    doc.addPage();
-    drawPageHeader(doc, 10, 'Disclaimer & Engagement Desk', logoPath, fonts);
-    y = drawSectionHeading(
-      doc,
-      'Section 09',
-      'Regulatory Disclaimer, Refund Policy & Next Steps',
+      'Section 04',
+      'Three Simple Steps to Plan With Confidence',
       76,
       fonts
     );
@@ -727,47 +604,62 @@ export function generateProposalBookletPdf(pricing: BookletPricing = {}): Promis
       doc,
       [
         {
-          title: 'Regulatory & Pricing Disclaimer',
-          body: 'All AED figures in this proposal reflect prevailing 2026 UAE Free Zone, Dubai DET, and immigration fee schedules and are subject to final authority tariff confirmation upon exact activity code selection.',
+          title: 'Step 01 — Tell us about your idea',
+          body: 'Book a free 30-minute call or send us a WhatsApp message with your plans.',
         },
         {
-          title: 'Refund Policy Summary',
-          body: 'Unspent retainers are refundable prior to government filing less a standard AED 500 compliance review fee. Authority fees already remitted to UAE registrars are non-refundable.',
+          title: 'Step 02 — Get clear answers',
+          body: 'We walk through structure, licence type, costs to plan for, tax basics and banking documents in plain English.',
         },
         {
-          title: 'Corporate Banking Independence',
-          body: 'simplybiznest.com provides comprehensive pre-KYC preparation and bank introductions; final account approval rests exclusively with the regulated UAE financial institution.',
+          title: 'Step 03 — Receive your plan',
+          body: 'Leave with a short written summary of your options and practical next steps.',
         },
       ],
       y,
       fonts
     );
 
-    const boxY = Math.min(y + 14, 620);
-    doc.roundedRect(40, boxY, 515, 126, 8).fill(NAVY);
+    const boxY = Math.min(y + 18, 520);
+    doc.roundedRect(40, boxY, 515, 134, 8).fill(NAVY);
     doc.rect(40, boxY, 515, 4).fill(COBALT);
     doc
       .fillColor('#93C5FD')
       .font(fonts.bold)
-      .fontSize(10)
-      .text('READY TO LOCK YOUR UAE FORMATION SCOPE?', 62, boxY + 24, { lineBreak: false });
+      .fontSize(9.5)
+      .text('FREE 30-MINUTE CONSULTATION', 62, boxY + 24, { lineBreak: false });
     doc
       .fillColor(WHITE)
       .font(fonts.bold)
       .fontSize(17)
-      .text('Connect with the simplybiznest.com Advisory Desk', 62, boxY + 44, {
+      .text('Have Questions About Starting in the UAE?', 62, boxY + 44, {
         lineBreak: false,
       });
     doc
       .fillColor('#CBD5E1')
       .font(fonts.regular)
-      .fontSize(11)
-      .text('Email: info@simplybiznest.com', 62, boxY + 78, { lineBreak: false });
+      .fontSize(10.5)
+      .text('Email: info@simplybiznest.com  |  WhatsApp: +971 52 732 9994', 62, boxY + 78, {
+        lineBreak: false,
+      });
     doc
       .fillColor('#93C5FD')
       .font(fonts.bold)
-      .fontSize(11)
-      .text('Web: https://simplybiznest.com', 62, boxY + 98, { lineBreak: false });
+      .fontSize(10)
+      .text('Regal Tower, 14th Floor, 1501, Al Mustaqbal Street, Business Bay, Dubai', 62, boxY + 100, {
+        lineBreak: false,
+      });
+
+    doc
+      .fillColor(MUTED)
+      .font(fonts.regular)
+      .fontSize(8.5)
+      .text(
+        'Simply Biz Nest is a Trading Style of ATMOSAN LIMITED Company Number-12690000.\nSimplyBizNest is a private business consultancy. We are not a government office and do not issue licences, visas or official documents.',
+        40,
+        boxY + 154,
+        { width: 515, lineGap: 3 }
+      );
 
     drawPageFooter(doc, fonts);
     doc.end();
